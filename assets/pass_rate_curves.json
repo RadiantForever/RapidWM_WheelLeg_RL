@@ -1,0 +1,700 @@
+{
+  "wheelbipe_v14_2": {
+    "id": "wheelbipe_v14_2",
+    "name": "华南虎轮腿",
+    "family": "闭环并联",
+    "pick_iter": 1000,
+    "pick_min": 1.5,
+    "best_passed": 25,
+    "points": [
+      {
+        "iter": 0,
+        "min": 0.0,
+        "passed": 0,
+        "total": 25,
+        "pct": 0.0
+      },
+      {
+        "iter": 200,
+        "min": 0.297,
+        "passed": 5,
+        "total": 25,
+        "pct": 20.0,
+        "jump_clr_cm": 0.0,
+        "leg_qd": 0.495
+      },
+      {
+        "iter": 400,
+        "min": 0.597,
+        "passed": 14,
+        "total": 25,
+        "pct": 56.0,
+        "jump_clr_cm": 0.0,
+        "leg_qd": 0.237
+      },
+      {
+        "iter": 600,
+        "min": 0.898,
+        "passed": 22,
+        "total": 25,
+        "pct": 88.0,
+        "jump_clr_cm": 10.1,
+        "leg_qd": 0.121
+      },
+      {
+        "iter": 800,
+        "min": 1.199,
+        "passed": 24,
+        "total": 25,
+        "pct": 96.0,
+        "jump_clr_cm": 32.8,
+        "leg_qd": 0.265
+      },
+      {
+        "iter": 1000,
+        "min": 1.5,
+        "passed": 25,
+        "total": 25,
+        "pct": 100.0,
+        "jump_clr_cm": 39.7,
+        "leg_qd": 0.181
+      },
+      {
+        "iter": 1200,
+        "min": 1.798,
+        "passed": 25,
+        "total": 25,
+        "pct": 100.0,
+        "jump_clr_cm": 38.6,
+        "leg_qd": 0.808
+      },
+      {
+        "iter": 1400,
+        "min": 2.096,
+        "passed": 24,
+        "total": 25,
+        "pct": 96.0,
+        "jump_clr_cm": 36.0,
+        "leg_qd": 0.255
+      }
+    ]
+  },
+  "mondo_beni": {
+    "id": "mondo_beni",
+    "name": "妙动 BENI",
+    "family": "商用双轮足",
+    "pick_iter": 1000,
+    "pick_min": 1.2,
+    "best_passed": 25,
+    "points": [
+      {
+        "iter": 0,
+        "min": 0.0,
+        "passed": 0,
+        "total": 25,
+        "pct": 0.0
+      },
+      {
+        "iter": 200,
+        "min": 0.25,
+        "passed": 8,
+        "total": 25,
+        "pct": 32.0
+      },
+      {
+        "iter": 400,
+        "min": 0.5,
+        "passed": 15,
+        "total": 25,
+        "pct": 60.0
+      },
+      {
+        "iter": 600,
+        "min": 0.73,
+        "passed": 19,
+        "total": 25,
+        "pct": 76.0,
+        "jump_clr_cm": 2.0,
+        "leg_qd": 1.54
+      },
+      {
+        "iter": 800,
+        "min": 0.97,
+        "passed": 23,
+        "total": 25,
+        "pct": 92.0,
+        "jump_clr_cm": 11.2,
+        "leg_qd": 0.01
+      },
+      {
+        "iter": 1000,
+        "min": 1.2,
+        "passed": 25,
+        "total": 25,
+        "pct": 100.0,
+        "jump_clr_cm": 16.2,
+        "leg_qd": 0.0
+      }
+    ]
+  },
+  "ddt_tita": {
+    "id": "ddt_tita",
+    "name": "本末 TITA",
+    "family": "商用双轮足",
+    "pick_iter": 1400,
+    "pick_min": 1.849,
+    "best_passed": 25,
+    "points": [
+      {
+        "iter": 0,
+        "min": 0.0,
+        "passed": 0,
+        "total": 25,
+        "pct": 0.0
+      },
+      {
+        "iter": 200,
+        "min": 0.266,
+        "passed": 7,
+        "total": 25,
+        "pct": 28.0,
+        "jump_clr_cm": 38.8,
+        "leg_qd": 0.521
+      },
+      {
+        "iter": 400,
+        "min": 0.531,
+        "passed": 23,
+        "total": 25,
+        "pct": 92.0,
+        "jump_clr_cm": 9.8,
+        "leg_qd": 0.084
+      },
+      {
+        "iter": 600,
+        "min": 0.795,
+        "passed": 23,
+        "total": 25,
+        "pct": 92.0,
+        "jump_clr_cm": 32.9,
+        "leg_qd": 0.068
+      },
+      {
+        "iter": 800,
+        "min": 1.058,
+        "passed": 24,
+        "total": 25,
+        "pct": 96.0,
+        "jump_clr_cm": 36.4,
+        "leg_qd": 0.063
+      },
+      {
+        "iter": 1000,
+        "min": 1.322,
+        "passed": 24,
+        "total": 25,
+        "pct": 96.0,
+        "jump_clr_cm": 36.7,
+        "leg_qd": 0.293
+      },
+      {
+        "iter": 1200,
+        "min": 1.587,
+        "passed": 24,
+        "total": 25,
+        "pct": 96.0,
+        "jump_clr_cm": 36.6,
+        "leg_qd": 0.391
+      },
+      {
+        "iter": 1400,
+        "min": 1.849,
+        "passed": 25,
+        "total": 25,
+        "pct": 100.0,
+        "jump_clr_cm": 36.8,
+        "leg_qd": 0.366
+      }
+    ]
+  },
+  "limx_tron1_wf": {
+    "id": "limx_tron1_wf",
+    "name": "逐际 TRON 1",
+    "family": "商用双轮足",
+    "pick_iter": 1000,
+    "pick_min": 1.413,
+    "best_passed": 25,
+    "points": [
+      {
+        "iter": 0,
+        "min": 0.0,
+        "passed": 0,
+        "total": 25,
+        "pct": 0.0
+      },
+      {
+        "iter": 200,
+        "min": 0.279,
+        "passed": 10,
+        "total": 25,
+        "pct": 40.0,
+        "jump_clr_cm": 0.1,
+        "leg_qd": 0.698
+      },
+      {
+        "iter": 400,
+        "min": 0.564,
+        "passed": 23,
+        "total": 25,
+        "pct": 92.0,
+        "jump_clr_cm": 7.3,
+        "leg_qd": 0.11
+      },
+      {
+        "iter": 600,
+        "min": 0.848,
+        "passed": 24,
+        "total": 25,
+        "pct": 96.0,
+        "jump_clr_cm": 28.8,
+        "leg_qd": 0.214
+      },
+      {
+        "iter": 800,
+        "min": 1.13,
+        "passed": 24,
+        "total": 25,
+        "pct": 96.0,
+        "jump_clr_cm": 39.2,
+        "leg_qd": 0.196
+      },
+      {
+        "iter": 1000,
+        "min": 1.413,
+        "passed": 25,
+        "total": 25,
+        "pct": 100.0,
+        "jump_clr_cm": 41.8,
+        "leg_qd": 0.273
+      },
+      {
+        "iter": 1200,
+        "min": 1.695,
+        "passed": 25,
+        "total": 25,
+        "pct": 100.0,
+        "jump_clr_cm": 37.3,
+        "leg_qd": 0.246
+      },
+      {
+        "iter": 1400,
+        "min": 1.977,
+        "passed": 25,
+        "total": 25,
+        "pct": 100.0,
+        "jump_clr_cm": 37.8,
+        "leg_qd": 0.291
+      }
+    ]
+  },
+  "limx_tron2_wf": {
+    "id": "limx_tron2_wf",
+    "name": "逐际 TRON 2",
+    "family": "商用双轮足",
+    "pick_iter": 1400,
+    "pick_min": 2.009,
+    "best_passed": 25,
+    "points": [
+      {
+        "iter": 0,
+        "min": 0.0,
+        "passed": 0,
+        "total": 25,
+        "pct": 0.0
+      },
+      {
+        "iter": 200,
+        "min": 0.289,
+        "passed": 8,
+        "total": 25,
+        "pct": 32.0,
+        "jump_clr_cm": 0.9,
+        "leg_qd": 0.496
+      },
+      {
+        "iter": 400,
+        "min": 0.577,
+        "passed": 15,
+        "total": 25,
+        "pct": 60.0,
+        "jump_clr_cm": 0.7,
+        "leg_qd": 0.619
+      },
+      {
+        "iter": 600,
+        "min": 0.864,
+        "passed": 20,
+        "total": 25,
+        "pct": 80.0,
+        "jump_clr_cm": 4.7,
+        "leg_qd": 0.755
+      },
+      {
+        "iter": 800,
+        "min": 1.15,
+        "passed": 23,
+        "total": 25,
+        "pct": 92.0,
+        "jump_clr_cm": 12.4,
+        "leg_qd": 0.875
+      },
+      {
+        "iter": 1000,
+        "min": 1.436,
+        "passed": 24,
+        "total": 25,
+        "pct": 96.0,
+        "jump_clr_cm": 32.1,
+        "leg_qd": 1.176
+      },
+      {
+        "iter": 1200,
+        "min": 1.722,
+        "passed": 21,
+        "total": 25,
+        "pct": 84.0,
+        "jump_clr_cm": 34.2,
+        "leg_qd": 1.197
+      },
+      {
+        "iter": 1400,
+        "min": 2.009,
+        "passed": 25,
+        "total": 25,
+        "pct": 100.0,
+        "jump_clr_cm": 34.3,
+        "leg_qd": 0.89
+      }
+    ]
+  },
+  "rm_cyclbot": {
+    "id": "rm_cyclbot",
+    "name": "RMInfantry 五连杆",
+    "family": "闭环并联",
+    "pick_iter": 1400,
+    "pick_min": 1.958,
+    "best_passed": 25,
+    "points": [
+      {
+        "iter": 0,
+        "min": 0.0,
+        "passed": 0,
+        "total": 25,
+        "pct": 0.0
+      },
+      {
+        "iter": 200,
+        "min": 0.28,
+        "passed": 6,
+        "total": 25,
+        "pct": 24.0,
+        "jump_clr_cm": 0.0,
+        "leg_qd": 0.535
+      },
+      {
+        "iter": 400,
+        "min": 0.561,
+        "passed": 19,
+        "total": 25,
+        "pct": 76.0,
+        "jump_clr_cm": 0.2,
+        "leg_qd": 0.267
+      },
+      {
+        "iter": 600,
+        "min": 0.841,
+        "passed": 22,
+        "total": 25,
+        "pct": 88.0,
+        "jump_clr_cm": 17.0,
+        "leg_qd": 0.25
+      },
+      {
+        "iter": 800,
+        "min": 1.122,
+        "passed": 23,
+        "total": 25,
+        "pct": 92.0,
+        "jump_clr_cm": 24.1,
+        "leg_qd": 0.194
+      },
+      {
+        "iter": 1000,
+        "min": 1.402,
+        "passed": 24,
+        "total": 25,
+        "pct": 96.0,
+        "jump_clr_cm": 25.8,
+        "leg_qd": 0.206
+      },
+      {
+        "iter": 1200,
+        "min": 1.681,
+        "passed": 23,
+        "total": 25,
+        "pct": 92.0,
+        "jump_clr_cm": 26.2,
+        "leg_qd": 0.203
+      },
+      {
+        "iter": 1400,
+        "min": 1.958,
+        "passed": 25,
+        "total": 25,
+        "pct": 100.0,
+        "jump_clr_cm": 26.9,
+        "leg_qd": 0.23
+      }
+    ]
+  },
+  "rm_seribot": {
+    "id": "rm_seribot",
+    "name": "RMInfantry 四闭环",
+    "family": "闭环并联",
+    "pick_iter": 1000,
+    "pick_min": 1.424,
+    "best_passed": 25,
+    "points": [
+      {
+        "iter": 0,
+        "min": 0.0,
+        "passed": 0,
+        "total": 25,
+        "pct": 0.0
+      },
+      {
+        "iter": 200,
+        "min": 0.284,
+        "passed": 0,
+        "total": 25,
+        "pct": 0.0,
+        "jump_clr_cm": 47.3,
+        "leg_qd": 0.656
+      },
+      {
+        "iter": 400,
+        "min": 0.569,
+        "passed": 23,
+        "total": 25,
+        "pct": 92.0,
+        "jump_clr_cm": 41.5,
+        "leg_qd": 0.145
+      },
+      {
+        "iter": 600,
+        "min": 0.853,
+        "passed": 24,
+        "total": 25,
+        "pct": 96.0,
+        "jump_clr_cm": 49.3,
+        "leg_qd": 0.148
+      },
+      {
+        "iter": 800,
+        "min": 1.139,
+        "passed": 25,
+        "total": 25,
+        "pct": 100.0,
+        "jump_clr_cm": 48.5,
+        "leg_qd": 0.268
+      },
+      {
+        "iter": 1000,
+        "min": 1.424,
+        "passed": 25,
+        "total": 25,
+        "pct": 100.0,
+        "jump_clr_cm": 50.3,
+        "leg_qd": 0.355
+      },
+      {
+        "iter": 1200,
+        "min": 1.71,
+        "passed": 25,
+        "total": 25,
+        "pct": 100.0,
+        "jump_clr_cm": 47.6,
+        "leg_qd": 0.213
+      },
+      {
+        "iter": 1400,
+        "min": 1.994,
+        "passed": 25,
+        "total": 25,
+        "pct": 100.0,
+        "jump_clr_cm": 47.8,
+        "leg_qd": 0.114
+      }
+    ]
+  },
+  "cod_rm2026_balance": {
+    "id": "cod_rm2026_balance",
+    "name": "辽科大 COD",
+    "family": "闭环并联",
+    "pick_iter": 1000,
+    "pick_min": 1.385,
+    "best_passed": 25,
+    "points": [
+      {
+        "iter": 0,
+        "min": 0.0,
+        "passed": 0,
+        "total": 25,
+        "pct": 0.0
+      },
+      {
+        "iter": 200,
+        "min": 0.277,
+        "passed": 0,
+        "total": 25,
+        "pct": 0.0,
+        "jump_clr_cm": 32.0,
+        "leg_qd": 0.408
+      },
+      {
+        "iter": 400,
+        "min": 0.555,
+        "passed": 19,
+        "total": 25,
+        "pct": 76.0,
+        "jump_clr_cm": 27.7,
+        "leg_qd": 0.161
+      },
+      {
+        "iter": 600,
+        "min": 0.832,
+        "passed": 23,
+        "total": 25,
+        "pct": 92.0,
+        "jump_clr_cm": 33.8,
+        "leg_qd": 0.171
+      },
+      {
+        "iter": 800,
+        "min": 1.109,
+        "passed": 23,
+        "total": 25,
+        "pct": 92.0,
+        "jump_clr_cm": 42.7,
+        "leg_qd": 0.145
+      },
+      {
+        "iter": 1000,
+        "min": 1.385,
+        "passed": 25,
+        "total": 25,
+        "pct": 100.0,
+        "jump_clr_cm": 44.1,
+        "leg_qd": 0.166
+      },
+      {
+        "iter": 1200,
+        "min": 1.661,
+        "passed": 24,
+        "total": 25,
+        "pct": 96.0,
+        "jump_clr_cm": 42.6,
+        "leg_qd": 0.215
+      },
+      {
+        "iter": 1400,
+        "min": 1.937,
+        "passed": 22,
+        "total": 25,
+        "pct": 88.0,
+        "jump_clr_cm": 39.8,
+        "leg_qd": 0.169
+      }
+    ]
+  },
+  "fudan_infantry_v4": {
+    "id": "fudan_infantry_v4",
+    "name": "复旦 V4",
+    "family": "串联步兵",
+    "pick_iter": 1000,
+    "pick_min": 1.299,
+    "best_passed": 25,
+    "points": [
+      {
+        "iter": 0,
+        "min": 0.0,
+        "passed": 0,
+        "total": 25,
+        "pct": 0.0
+      },
+      {
+        "iter": 200,
+        "min": 0.26,
+        "passed": 5,
+        "total": 25,
+        "pct": 20.0,
+        "jump_clr_cm": 53.0,
+        "leg_qd": 0.365
+      },
+      {
+        "iter": 400,
+        "min": 0.52,
+        "passed": 18,
+        "total": 25,
+        "pct": 72.0,
+        "jump_clr_cm": 0.7,
+        "leg_qd": 1.733
+      },
+      {
+        "iter": 600,
+        "min": 0.78,
+        "passed": 23,
+        "total": 25,
+        "pct": 92.0,
+        "jump_clr_cm": 21.5,
+        "leg_qd": 0.373
+      },
+      {
+        "iter": 800,
+        "min": 1.039,
+        "passed": 23,
+        "total": 25,
+        "pct": 92.0,
+        "jump_clr_cm": 27.8,
+        "leg_qd": 0.038
+      },
+      {
+        "iter": 1000,
+        "min": 1.299,
+        "passed": 25,
+        "total": 25,
+        "pct": 100.0,
+        "jump_clr_cm": 30.5,
+        "leg_qd": 0.097
+      },
+      {
+        "iter": 1200,
+        "min": 1.557,
+        "passed": 23,
+        "total": 25,
+        "pct": 92.0,
+        "jump_clr_cm": 26.9,
+        "leg_qd": 0.04
+      },
+      {
+        "iter": 1400,
+        "min": 1.815,
+        "passed": 24,
+        "total": 25,
+        "pct": 96.0,
+        "jump_clr_cm": 28.6,
+        "leg_qd": 0.042
+      }
+    ]
+  }
+}

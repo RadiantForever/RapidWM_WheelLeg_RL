@@ -1,0 +1,142 @@
+<mujoco model="bipedal_robot">
+  <compiler angle="radian" />
+  <option timestep="0.002" cone="pyramidal" impratio="10" integrator="implicitfast" solver="Newton" iterations="20" ls_iterations="20" />
+  <size njmax="5000" nconmax="1000" />
+  <default>
+    <light castshadow="false" diffuse="1 1 1" />
+    <camera fovy="60" />
+    <default class="visual">
+      <geom contype="0" conaffinity="0" group="1" type="mesh" density="0" rgba="0.8 0.8 0.8 1.0" />
+    </default>
+    <default class="collision">
+      <geom type="mesh" density="0" rgba="0.8 0.8 0.8 0.3" />
+    </default>
+    <joint damping="0.01" margin="0.0001" solreflimit="0.002 1" />
+    <geom contype="1" conaffinity="1" friction="1.0 0.3 0.3" rgba="0.5 0.6 0.7 0.5" margin="0.001" group="0" solref="0.01 1" />
+    <equality solref="0.001 1" />
+  </default>
+  <asset>
+    <mesh name="base_Link" file="meshes/base_Link.stl" />
+    <mesh name="proximal_pitch_L_Link" file="meshes/proximal_pitch_L_Link.stl" />
+    <mesh name="proximal_roll_L_Link" file="meshes/proximal_roll_L_Link.stl" />
+    <mesh name="proximal_yaw_L_Link" file="meshes/proximal_yaw_L_Link.stl" />
+    <mesh name="knee_L_Link" file="meshes/knee_L_Link.stl" />
+    <mesh name="wheel_L_Link" file="meshes/wheel_L_Link.stl" />
+    <mesh name="proximal_pitch_R_Link" file="meshes/proximal_pitch_R_Link.stl" />
+    <mesh name="proximal_roll_R_Link" file="meshes/proximal_roll_R_Link.stl" />
+    <mesh name="proximal_yaw_R_Link" file="meshes/proximal_yaw_R_Link.stl" />
+    <mesh name="knee_R_Link" file="meshes/knee_R_Link.stl" />
+    <mesh name="wheel_R_Link" file="meshes/wheel_R_Link.stl" />
+    <texture name="texplane" type="2d" builtin="checker" rgb1="0.2 0.3 0.4" rgb2="0.1 0.15 0.2" width="100" height="100" />
+    <material name="matplane" reflectance="0." texture="texplane" texrepeat="1 1" texuniform="true" />
+  <texture name="web_studio_sky" type="skybox" builtin="gradient" rgb1="0.80 0.86 0.93" rgb2="0.62 0.70 0.82" width="512" height="512" /><texture name="web_studio_grid_tex" type="2d" builtin="checker" rgb1="0.52 0.58 0.66" rgb2="0.42 0.48 0.56" mark="edge" markrgb="0.32 0.38 0.46" width="512" height="512" /><material name="web_studio_grid_mat" texture="web_studio_grid_tex" texuniform="true" texrepeat="1.0 1.0" reflectance="0.03" /></asset>
+  <worldbody>
+    <geom name="ground" type="plane" pos="0 0 0" size="80 80 0.05" quat="1 0 0 0" material="web_studio_grid_mat" condim="3" conaffinity="15" />
+    <camera name="track" mode="trackcom" pos="0 -2.3 1.6" xyaxes="1 0 0 0 0.707 0.707" />
+
+    
+    <body name="base_Link" pos="0.0 0.0 1.0">
+      <inertial pos="0.00385 -0.00011 0.11254" quat="0.685641 -0.173048 -0.174878 0.685105" mass="12.57" diaginertia="0.135813 0.118632 0.101515" />
+      <joint type="free" stiffness="1e-09" damping="1e-08" />
+      <geom mesh="base_Link" class="visual" contype="0" conaffinity="0" />
+      <geom mesh="base_Link" class="collision" contype="0" conaffinity="0" />
+      <site name="base_imu" pos="0 0 0" />
+
+      
+      <body name="proximal_pitch_L_Link" pos="-0.00044 0.09178 0.05474">
+        <inertial pos="-0.00547 0.07014 -0.00611" quat="0.749537 0.661877 -0.00992031 0.00384555" mass="2.21" diaginertia="0.00438583 0.0035012 0.00307523" />
+        <joint name="proximal_pitch_L_Joint" pos="0 0 0" axis="0 0.996195 -0.0871554" range="-3.14159 2.60054" actuatorfrcrange="-150 150" armature="0.0685894" />
+        <geom mesh="proximal_pitch_L_Link" class="visual" contype="0" conaffinity="0" />
+        <geom mesh="proximal_pitch_L_Link" class="collision" contype="0" conaffinity="0" />
+        <body name="proximal_roll_L_Link" pos="-0.032 0.0758 -0.00663">
+          <inertial pos="0.03124 0.00035 -0.08414" quat="0.700753 -0.0110253 -0.00230623 0.713315" mass="1.74" diaginertia="0.00545642 0.00476973 0.00305218" />
+          <joint name="proximal_roll_L_Joint" pos="0 0 0" axis="1 0 0" range="-0.261799 3.19395" actuatorfrcrange="-150 150" armature="0.0685894" />
+          <geom mesh="proximal_roll_L_Link" class="visual" contype="0" conaffinity="0" />
+          <geom mesh="proximal_roll_L_Link" class="collision" contype="0" conaffinity="0" />
+          <body name="proximal_yaw_L_Link" pos="0.032 0 -0.1374">
+            <inertial pos="-0.00254 0.00155 -0.10742" quat="0.999939 0.00343106 -0.0104624 -0.00121375" mass="1.65" diaginertia="0.0155483 0.0148541 0.00377436" />
+            <joint name="proximal_yaw_L_Joint" pos="0 0 0" axis="0 0 1" range="-3.66519 1.48353" actuatorfrcrange="-60 60" armature="0.0169834" />
+            <geom mesh="proximal_yaw_L_Link" class="visual" contype="0" conaffinity="0" />
+            <geom mesh="proximal_yaw_L_Link" class="collision" contype="0" conaffinity="0" />
+            <body name="knee_L_Link" pos="0.004 0.032 -0.2126">
+              <inertial pos="-0.00204 -0.02449 -0.12995" quat="0.705858 0.00865249 -0.0018957 0.708298" mass="4.66" diaginertia="0.112887 0.11058 0.00617015" />
+              <joint name="knee_L_Joint" pos="0 0 0" axis="0 1 0" range="-2.61799 0.261799" actuatorfrcrange="-150 150" armature="0.0685894" />
+              <geom mesh="knee_L_Link" class="visual" contype="0" conaffinity="0" />
+              <geom mesh="knee_L_Link" class="collision" contype="0" conaffinity="0" />
+              <body name="wheel_L_Link" pos="-0.004 0.013 -0.35">
+                <inertial pos="0.00048 0.00484 0.0003" quat="0.607286 0.362444 0.362219 0.607155" mass="0.91" diaginertia="0.00490844 0.00260471 0.00254986" />
+                <joint name="wheel_L_Joint" pos="0 0 0" axis="0 1 0" actuatorfrcrange="-22 22" armature="0.0110718" limited="false" />
+                <geom mesh="wheel_L_Link" class="visual" contype="0" conaffinity="0" />
+                <geom size="0.1 0.0225" pos="0 0.003 0" quat="0.707107 0.707107 0 0" type="cylinder" rgba="1 1 1 1" />
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+
+      
+      <body name="proximal_pitch_R_Link" pos="-0.00044 -0.09178 0.05474">
+        <inertial pos="-0.00547 -0.07014 -0.00611" quat="0.661877 0.749537 -0.00384555 0.00992031" mass="2.21" diaginertia="0.00438583 0.0035012 0.00307523" />
+        <joint name="proximal_pitch_R_Joint" pos="0 0 0" axis="0 0.996195 0.0871554" range="-3.14159 2.60054" actuatorfrcrange="-150 150" armature="0.0685894" />
+        <geom mesh="proximal_pitch_R_Link" class="visual" contype="0" conaffinity="0" />
+        <geom mesh="proximal_pitch_R_Link" class="collision" contype="0" conaffinity="0" />
+        <body name="proximal_roll_R_Link" pos="-0.032 -0.0758 -0.00663">
+          <inertial pos="0.03124 -0.00035 -0.08414" quat="0.713315 -0.00230623 -0.0110253 0.700753" mass="1.74" diaginertia="0.00545642 0.00476973 0.00305218" />
+          <joint name="proximal_roll_R_Joint" pos="0 0 0" axis="1 0 0" range="-3.19395 0.261799" actuatorfrcrange="-150 150" armature="0.0685894" />
+          <geom mesh="proximal_roll_R_Link" class="visual" contype="0" conaffinity="0" />
+          <geom mesh="proximal_roll_R_Link" class="collision" contype="0" conaffinity="0" />
+          <body name="proximal_yaw_R_Link" pos="0.032 0 -0.1374">
+            <inertial pos="-0.00254 -0.00155 -0.10742" quat="0.999939 -0.00343106 -0.0104624 0.00121375" mass="1.65" diaginertia="0.0155483 0.0148541 0.00377436" />
+            <joint name="proximal_yaw_R_Joint" pos="0 0 0" axis="0 0 1" range="-1.48353 3.66519" actuatorfrcrange="-60 60" armature="0.0169834" />
+            <geom mesh="proximal_yaw_R_Link" class="visual" contype="0" conaffinity="0" />
+            <geom mesh="proximal_yaw_R_Link" class="collision" contype="0" conaffinity="0" />
+            <body name="knee_R_Link" pos="0.004 -0.032 -0.2126">
+              <inertial pos="-0.00204 0.02449 -0.12995" quat="0.708298 -0.0018957 0.00865249 0.705858" mass="4.66" diaginertia="0.112887 0.11058 0.00617015" />
+              <joint name="knee_R_Joint" pos="0 0 0" axis="0 1 0" range="-2.61799 0.261799" actuatorfrcrange="-150 150" armature="0.0685894" />
+              <geom mesh="knee_R_Link" class="visual" contype="0" conaffinity="0" />
+              <geom mesh="knee_R_Link" class="collision" contype="0" conaffinity="0" />
+              <body name="wheel_R_Link" pos="-0.004 -0.013 -0.35">
+                <inertial pos="0.00048 -0.00484 0.0003" quat="0.607155 0.362219 0.362444 0.607286" mass="0.91" diaginertia="0.00490844 0.00260471 0.00254986" />
+                <joint name="wheel_R_Joint" pos="0 0 0" axis="0 1 0" actuatorfrcrange="-22 22" armature="0.0110718" limited="false" />
+                <geom mesh="wheel_R_Link" class="visual" contype="0" conaffinity="0" />
+                <geom size="0.1 0.0225" pos="0 -0.003 0" quat="0.707107 0.707107 0 0" type="cylinder" rgba="1 1 1 1" />
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+      
+      
+      <body name="d435_Link" pos="0.0968 0.01759 -0.00409" quat="0.207918 0 0.978146 0">
+        <inertial pos="0 0 0" mass="0.001" diaginertia="1e-07 1e-07 1e-07" />
+        
+        <camera name="d435_depth" pos="0 0 0" quat="0 -0.707107 0.707107 0" fovy="70.840779" />
+        <body name="d435_optical_frame" pos="0 0 0" quat="0.5 -0.5 0.5 -0.5">
+          <inertial pos="0 0 0" mass="0.001" diaginertia="1e-07 1e-07 1e-07" />
+        </body>
+      </body>
+    <geom name="base_Link_chassis_box" type="box" pos="0.00948183 8.3956e-05 0.12164" size="0.153038 0.109144 0.139665" contype="2" conaffinity="1" rgba="0.2 0.5 0.9 0.0" /></body>
+  <geom name="web_fly_approach" type="box" pos="-1.6345 10.0000 0.0960" size="1.6345 1.2000 0.0960" contype="1" conaffinity="3" friction="1.15 0.01 0.001" rgba="0.28 0.56 0.84 1" />
+<geom name="web_fly_land" type="box" pos="3.5840 10.0000 0.0960" size="1.9230 1.2000 0.0960" contype="1" conaffinity="3" friction="1.15 0.01 0.001" rgba="0.28 0.56 0.84 1" />
+<geom name="web_fly_ramp" type="box" pos="0.5617 10.0000 0.3318" quat="0.989085 0 -0.147344 0" size="0.5781 0.4130 0.0300" contype="1" conaffinity="3" friction="1.15 0.01 0.001" rgba="0.90 0.52 0.16 1" />
+<geom name="web_fly_rail_L" type="box" pos="0.5530 10.4730 0.2695" size="0.5530 0.0600 0.2695" contype="1" conaffinity="3" friction="0.8 0.01 0.001" rgba="0.52 0.56 0.62 1" />
+<geom name="web_fly_rail_R" type="box" pos="0.5530 9.5270 0.2695" size="0.5530 0.0600 0.2695" contype="1" conaffinity="3" friction="0.8 0.01 0.001" rgba="0.52 0.56 0.62 1" />
+<geom name="web_2step_s1" type="box" pos="0.4500 30.0000 0.0910" size="0.4500 1.3500 0.0910" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.28 0.56 0.82 1" />
+<geom name="web_2step_s2" type="box" pos="2.3000 30.0000 0.1820" size="1.4000 1.3500 0.1820" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.18 0.42 0.72 1" />
+<geom name="web_beam_bar" type="box" pos="0.1365 -10.0000 0.0980" size="0.1365 0.4850 0.0980" contype="1" conaffinity="3" friction="1.0 0.01 0.001" rgba="0.50 0.55 0.62 1" />
+<geom name="web_beam_curb_L" type="box" pos="0.1000 -9.6000 0.0635" size="1.8000 0.0800 0.0635" contype="1" conaffinity="3" friction="1.0 0.01 0.001" rgba="0.76 0.66 0.42 1" />
+<geom name="web_beam_curb_R" type="box" pos="0.1000 -10.4000 0.0635" size="1.8000 0.0800 0.0635" contype="1" conaffinity="3" friction="1.0 0.01 0.001" rgba="0.76 0.66 0.42 1" />
+<geom name="web_steep_ramp" type="box" pos="0.8892 -20.0000 0.3439" quat="0.980019 0 -0.198906 0" size="0.9529 1.1000 0.0300" contype="1" conaffinity="3" friction="1.2 0.01 0.001" rgba="0.88 0.46 0.24 1" />
+<geom name="web_steep_deck" type="box" pos="3.0050 -20.0000 0.3715" size="1.2500 1.1500 0.3715" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.72 0.36 0.20 1" />
+<geom name="web_stair_0" type="box" pos="0.0900 20.0000 0.0125" size="0.0900 1.1000 0.0125" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_1" type="box" pos="0.2700 20.0000 0.0250" size="0.0900 1.1000 0.0250" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_2" type="box" pos="0.4500 20.0000 0.0375" size="0.0900 1.1000 0.0375" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_3" type="box" pos="0.6300 20.0000 0.0500" size="0.0900 1.1000 0.0500" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_4" type="box" pos="0.8100 20.0000 0.0625" size="0.0900 1.1000 0.0625" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_5" type="box" pos="0.9900 20.0000 0.0750" size="0.0900 1.1000 0.0750" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_6" type="box" pos="1.1700 20.0000 0.0875" size="0.0900 1.1000 0.0875" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_7" type="box" pos="1.3500 20.0000 0.1000" size="0.0900 1.1000 0.1000" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_top" type="box" pos="2.6400 20.0000 0.1000" size="1.2000 1.1000 0.1000" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.78 0.55 0.26 1" /><light name="web_studio_key" pos="-4 -6 11" dir="0.32 0.48 -1" diffuse="0.60 0.60 0.58" specular="0.14 0.14 0.14" directional="true" castshadow="true" /><light name="web_studio_fill" pos="6 5 9" dir="-0.35 -0.30 -1" diffuse="0.18 0.20 0.24" specular="0.04 0.04 0.04" directional="true" castshadow="false" /></worldbody>
+  <actuator>
+    <general name="proximal_pitch_L" joint="proximal_pitch_L_Joint" gaintype="fixed" biastype="affine" gainprm="100 0 0" biasprm="0 -100 -4" ctrllimited="false" forcelimited="true" forcerange="-100 100" /><general name="proximal_roll_L" joint="proximal_roll_L_Joint" gaintype="fixed" biastype="affine" gainprm="100 0 0" biasprm="0 -100 -4" ctrllimited="false" forcelimited="true" forcerange="-100 100" /><general name="proximal_yaw_L" joint="proximal_yaw_L_Joint" gaintype="fixed" biastype="affine" gainprm="100 0 0" biasprm="0 -100 -4" ctrllimited="false" forcelimited="true" forcerange="-100 100" /><general name="knee_L" joint="knee_L_Joint" gaintype="fixed" biastype="affine" gainprm="100 0 0" biasprm="0 -100 -4" ctrllimited="false" forcelimited="true" forcerange="-100 100" /><general name="wheel_L" joint="wheel_L_Joint" gaintype="fixed" biastype="affine" gainprm="1 0 0" biasprm="0 0 -1" ctrllimited="false" forcelimited="true" forcerange="-22 22" /><general name="proximal_pitch_R" joint="proximal_pitch_R_Joint" gaintype="fixed" biastype="affine" gainprm="100 0 0" biasprm="0 -100 -4" ctrllimited="false" forcelimited="true" forcerange="-100 100" /><general name="proximal_roll_R" joint="proximal_roll_R_Joint" gaintype="fixed" biastype="affine" gainprm="100 0 0" biasprm="0 -100 -4" ctrllimited="false" forcelimited="true" forcerange="-100 100" /><general name="proximal_yaw_R" joint="proximal_yaw_R_Joint" gaintype="fixed" biastype="affine" gainprm="100 0 0" biasprm="0 -100 -4" ctrllimited="false" forcelimited="true" forcerange="-100 100" /><general name="knee_R" joint="knee_R_Joint" gaintype="fixed" biastype="affine" gainprm="100 0 0" biasprm="0 -100 -4" ctrllimited="false" forcelimited="true" forcerange="-100 100" /><general name="wheel_R" joint="wheel_R_Joint" gaintype="fixed" biastype="affine" gainprm="1 0 0" biasprm="0 0 -1" ctrllimited="false" forcelimited="true" forcerange="-22 22" /></actuator>
+  <visual><global offwidth="1920" offheight="1080" /><quality offsamples="4" shadowsize="4096" /><headlight diffuse="0.26 0.26 0.28" ambient="0.20 0.21 0.23" specular="0.08 0.08 0.08" /></visual></mujoco>

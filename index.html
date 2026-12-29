@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RapidWM_WheelLeg_RL · 世界模型轮腿训练框架</title>
+  <meta name="description" content="世界模型高速强化学习框架：单卡 RTX 4090 从零训练 1.5 分钟收敛，支持九款开源轮腿机器人浏览器在线实时物理仿真。" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%25' stop-color='%230066d6'/><stop offset='100%25' stop-color='%230ea5e9'/></linearGradient></defs><rect width='36' height='36' rx='10' fill='url(%23g)'/><rect x='11' y='7.5' width='15' height='5' rx='2.5' fill='white'/><path d='M18.5 12.5 L12.5 19 L19 24.8' stroke='white' stroke-width='2.7' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='12.5' cy='19' r='1.6' fill='white'/><circle cx='19' cy='24.8' r='5.1' stroke='white' stroke-width='2.5' fill='none'/><circle cx='19' cy='24.8' r='1.7' fill='white'/></svg>" />
+  <link rel="stylesheet" href="css/site.css?v=20261229s" />
+</head>
+<body>
+  <!-- 顶部悬浮毛玻璃胶囊导航栏（对标 AnyMotion） -->
+  <nav class="nav" id="navbar" aria-label="主导航">
+    <a class="brand" href="#top">
+      <span class="brand-dot" aria-hidden="true">
+        <svg viewBox="0 0 36 36" width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="brandGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#0066d6" />
+              <stop offset="100%" stop-color="#0ea5e9" />
+            </linearGradient>
+          </defs>
+          <rect width="36" height="36" rx="10" fill="url(#brandGrad)" />
+          <rect x="11" y="7.5" width="15" height="5" rx="2.5" fill="#ffffff" />
+          <path d="M18.5 12.5 L12.5 19 L19 24.8" stroke="#ffffff" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="12.5" cy="19" r="1.6" fill="#ffffff" />
+          <circle cx="19" cy="24.8" r="5.1" stroke="#ffffff" stroke-width="2.5" />
+          <circle cx="19" cy="24.8" r="1.7" fill="#ffffff" />
+        </svg>
+      </span>
+      <span class="brand-text">
+        <span class="brand-name">RapidWM_WheelLeg_RL</span>
+        <span class="brand-sub">世界模型轮腿训练框架</span>
+      </span>
+    </a>
+    <div class="nav-links" id="navLinks">
+      <a href="#speed"><em>01</em> 速度与时间线</a>
+      <a href="#showcase"><em>02</em> 能力实测</a>
+      <a href="#playground"><em>03</em> 在线仿真</a>
+      <a href="#method"><em>04</em> 方法与数据</a>
+      <a href="#sources"><em>05</em> 开源来源</a>
+    </div>
+    <div class="nav-cta">
+      <a class="pill" href="https://github.com/RadiantForever/RapidWM_WheelLeg_RL" target="_blank" rel="noopener">GitHub 代码仓库</a>
+      <a class="pill primary" href="#playground">在线体验</a>
+    </div>
+  </nav>
+
+  <!-- 首屏 Hero（对标 AnyMotion 极简通透排版，首屏独占 100vh 完整展示标题 + 三项越障 + 九机齐跳） -->
+  <header class="hero" id="top">
+    <div class="hero-fold">
+      <div class="hero-top-stage">
+        <div class="hero-center">
+          <h1>一个世界模型。<br /><span class="accent">九款轮腿机器人,2分钟训练多能力单策略模型</span></h1>
+          <p class="hero-lede">
+            单卡 RTX 4090 从零训练 <span class="hl">1.50 分钟解锁多能力</span> · 显存占用 <span class="hl">3.6 GB</span> ·
+            <strong>九款开链与闭环轮腿</strong>零改代码通用跑通。
+          </p>
+          <div class="hero-author">
+            <a href="https://github.com/RadiantForever" target="_blank" rel="noopener">邱海宏 (Haihong Qiu)</a>
+          </div>
+
+          <div class="hero-actions">
+            <a class="pill dark lg" href="https://github.com/RadiantForever/RapidWM_WheelLeg_RL" target="_blank" rel="noopener">GitHub 代码仓库 ↗</a>
+            <a class="pill primary lg" href="#playground">▶ 体验九款轮腿在线仿真</a>
+            <a class="pill lg" href="#showcase">查看分项演示与时间线</a>
+            <a class="pill lg" href="#sources">开源来源</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="wrap">
+        <!-- AnyMotion 风格：纯白无边界多机型+三项代表越障实时动画首屏 -->
+        <div class="hero-anymotion">
+          <video src="assets/videos/hero_anymotion_banner.mp4?v=20261229gap" autoplay loop muted playsinline webkit-playsinline="true" x5-playsinline="true" preload="auto" poster="assets/hero_anymotion_poster.png?v=20261229gap"></video>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <!-- 下移至首屏下方：原双屏仿真演示视频舞台 -->
+      <div class="hero-stage" id="heroVideos">
+        <div class="hero-stage-grid">
+          <div class="hero-panel">
+            <video src="assets/videos/scut/ch02_2step_80.mp4?v=20261228v28" autoplay loop muted playsinline webkit-playsinline="true" x5-playsinline="true" preload="metadata" poster="assets/step2_80_preview.png?v=20261228v28"></video>
+            <span class="hero-panel-cap">华南虎开源轮腿（SCUT）· 1.50 分钟解锁两级 80 cm 等高台阶连跳</span>
+          </div>
+          <div class="hero-panel">
+            <video src="assets/videos/robots9/all9_wheellegs_1080p.mp4?v=20261229gap" autoplay loop muted playsinline webkit-playsinline="true" x5-playsinline="true" preload="metadata" poster="assets/hero_8_grid.png"></video>
+            <span class="hero-panel-cap">九款开源轮腿 3×3 同框实测 · 世界模型分钟级收敛</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3 大核心支柱卡片 -->
+      <div class="pillars">
+        <div class="glass-card pillar">
+          <div class="pillar-top">
+            <span>01 · 极速想象梯度训练</span>
+            <span class="pillar-badge">单卡 4090</span>
+          </div>
+          <h3>1.50 分钟从零收敛</h3>
+          <p>用紧凑神经网络世界模型在想象轨迹中直接反传策略梯度，打破传统强化学习小时级等待。</p>
+          <div class="pillar-links">
+            <a href="#speed">查看详情 ↓</a>
+            <a href="https://github.com/RadiantForever/RapidWM_WheelLeg_RL/blob/main/docs/EVALUATION.md" target="_blank" rel="noopener">评测标准 ↗</a>
+            <a href="https://github.com/RadiantForever/RapidWM_WheelLeg_RL" target="_blank" rel="noopener">代码仓库 ↗</a>
+          </div>
+        </div>
+
+        <div class="glass-card pillar">
+          <div class="pillar-top">
+            <span>02 · 九大能力演示</span>
+            <span class="pillar-badge">仿真评测</span>
+          </div>
+          <h3>1.50 分钟解锁多能力越障</h3>
+          <p>同一策略覆盖 ±3.0 m/s 行进、跳跃、40 cm 盲下、24° 陡坡、60 cm 飞坡、两级台阶与横板跨越。</p>
+          <div class="pillar-links">
+            <a href="#showcase">查看详情 ↓</a>
+            <a href="https://github.com/RadiantForever/RapidWM_WheelLeg_RL/blob/main/docs/EVALUATION.md" target="_blank" rel="noopener">评测标准 ↗</a>
+            <a href="https://github.com/RadiantForever/RapidWM_WheelLeg_RL" target="_blank" rel="noopener">代码仓库 ↗</a>
+          </div>
+        </div>
+
+        <div class="glass-card pillar">
+          <div class="pillar-top">
+            <span>03 · 跨构型在线引擎</span>
+            <span class="pillar-badge">浏览器实时仿真</span>
+          </div>
+          <h3>九款异构轮腿零改代码</h3>
+          <p>统一声明式参数文件 + 通用可微正运动学自动标定，分钟级训练权重直接在网页运行真物理仿真。</p>
+          <div class="pillar-links">
+            <a href="#playground">查看详情 ↓</a>
+            <a href="https://github.com/RadiantForever/RapidWM_WheelLeg_RL/blob/main/docs/EVALUATION.md" target="_blank" rel="noopener">评测标准 ↗</a>
+            <a href="https://github.com/RadiantForever/RapidWM_WheelLeg_RL" target="_blank" rel="noopener">代码仓库 ↗</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 01 · 训练速度突破 -->
+  <section class="sec band" id="speed">
+    <div class="wrap">
+      <div class="sec-head rv">
+        <div class="eyebrow">01 · 训练速度突破</div>
+        <h2>不再需要堆叠算力，也不用干等几小时。</h2>
+        <p>
+          下方<strong>世界模型</strong>的收敛速度与能力解锁时间线数据，均基于<strong>华南虎轮腿模型（SCUT wheeled-legged_RL）</strong>在单卡 RTX 4090 上实测测得（传统无模型 PPO 仅标注常见训练耗时量级，非华南虎模型 PPO 实测数据）：
+          在全量域随机化（地面摩擦、质量缩放、质心偏移、电机延迟与周期外力推搡）全程开启的前提下，
+          缩小并行环境与世界模型规模反而大幅提升梯度更新效率，单张消费级显卡即可在两分钟内跑出完整多能力策略。
+        </p>
+      </div>
+
+      <div class="glass-card speed-card rv" id="speedBars">
+        <div class="bar-row">
+          <div class="bar-label">
+            <strong>传统无模型强化学习（PPO · 常见量级参考）</strong>
+            <span>数千并发环境 · 依赖海量采样（非华南虎实测）</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" data-width="100%"></div></div>
+          <div class="bar-val num">数小时 ~ 1 天</div>
+        </div>
+
+        <div class="bar-row">
+          <div class="bar-label">
+            <strong>SuperMimic-wheelbipe（早期世界模型开源版 · 2 万轮）</strong>
+            <span>4096 环境 · 20,000 次迭代 · 仅含平地移动与小陀螺，不含跳跃与越障</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill mid" data-width="58%"></div></div>
+          <div class="bar-val num">3.0 小时</div>
+        </div>
+
+        <div class="bar-row">
+          <div class="bar-label">
+            <strong>本框架 · 1024 环境中规模配置</strong>
+            <span>768×3 世界模型 · 步长 16 · 6.2 GB / 230 W · 核心 25/25 全通</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill fast" data-width="12%"></div></div>
+          <div class="bar-val num">4.6 分钟</div>
+        </div>
+
+        <div class="bar-row highlight">
+          <div class="bar-label">
+            <strong>本框架 · 512 环境配置（默认）</strong>
+            <span>512×3 世界模型 · 步长 16 · 3.6 GB / 148 W · 核心 25/25 全通</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill ultra" data-width="4.5%"></div></div>
+          <div class="bar-val num">1.50 分钟</div>
+        </div>
+      </div>
+
+      <div class="glass-card kpi-strip rv">
+        <div class="kpi-item">
+          <div class="kpi-val blue num">1.50 分钟</div>
+          <div class="kpi-desc">华南虎轮腿从零随机初始化到 25 项核心全通（90.2 秒）</div>
+        </div>
+        <div class="kpi-item">
+          <div class="kpi-val num">3.6 GB</div>
+          <div class="kpi-desc">RTX 4090 实测显存占用</div>
+        </div>
+        <div class="kpi-item">
+          <div class="kpi-val num">9 款轮腿</div>
+          <div class="kpi-desc">横跨 1.68 至 34.91 千克，新增机型仅配参数文件</div>
+        </div>
+        <div class="kpi-item">
+          <div class="kpi-val num">0 摔倒</div>
+          <div class="kpi-desc">跳跃、40 cm 高台盲下、24° 陡坡、60 cm 飞坡、20+20 cm 两级台阶与 27×35 cm 横板全覆盖</div>
+        </div>
+      </div>
+
+      <!-- 同一模型能力解锁时间线 -->
+      <div class="glass-card timeline-card rv">
+        <div class="showcase-top" style="margin-bottom:0;">
+          <div>
+            <div class="eyebrow" style="margin-bottom:2px;">同一模型 · 单次从零训练 9 大能力解锁时间线</div>
+            <p style="margin:0; font-size:14px; color:var(--ink-2);">
+              记录同一个网络从零训练过程中依次解锁 <strong>小陀螺/变腿 → 跳跃 → 上台阶 → 速度 → 高台盲下 → 陡坡 → 飞坡 → 跳横板（1.05 分钟）→ 跳两级台阶（1.50 分钟）</strong> 的精确时刻（点击任意卡片直达对应展示）。
+            </p>
+          </div>
+          <span class="chip">点击卡片直达展示</span>
+        </div>
+        <div class="timeline-grid" id="timelineGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 · 华南虎开源轮腿（SCUT）多能力分项实测 -->
+  <section class="sec" id="showcase">
+    <div class="wrap">
+      <div class="sec-head rv">
+        <div class="eyebrow">02 · 华南虎开源轮腿（SCUT）分项实测</div>
+        <h2>覆盖 ±3.0 m/s 速度、跳跃、60 cm 飞坡、20+20 cm 两级台阶与 27×35 cm 横板跨越。</h2>
+      </div>
+
+      <div class="glass-card showcase-card rv">
+        <div class="showcase-top">
+          <div class="seg" id="verTabs" role="tablist" aria-label="选择展示视频模式">
+            <button class="active" data-ver="ch">华南虎 9 大分项演示</button>
+            <button data-ver="full">完整 9 项连播</button>
+            <button data-ver="all9">九款轮腿 3×3 同框合集</button>
+          </div>
+          <span class="chip good" id="verSummary">1.50 分钟解锁 9/9 多能力 · MuJoCo 仿真</span>
+        </div>
+
+        <div class="chapter-pills" id="chapterPills"></div>
+        <div class="showcase-metric-line num" id="showcaseCapMetric">0.60 分钟（iter 400）首次通过跳跃评测 · 1.50 分钟最终模型轮底离地 39.7 cm · 峰值 53.8 cm · 零摔倒</div>
+
+        <div class="media-stage" id="showcaseStage">
+          <video id="showcaseVideo" src="assets/videos/scut/ch01_jump.mp4" autoplay loop muted playsinline webkit-playsinline="true" x5-playsinline="true" preload="metadata" controls poster="assets/thumbs/wheelbipe_v14_2.png"></video>
+          <span class="media-badge" id="showcaseBadge">华南虎轮腿 · 训练 1.50 分钟 9/9 多能力解锁</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 · 九款轮腿在线交互仿真 -->
+  <section class="sec band" id="playground">
+    <div class="wrap">
+      <div class="sec-head rv">
+        <div class="eyebrow">03 · 九款异构轮腿在线交互仿真</div>
+        <h2>点击任意机型，实时下发速度、腿高、起跳与推搡。</h2>
+        <p>
+          装载 <strong>1.20–2.01 分钟快速训练权重</strong>，点击机型即可启动 <strong>50 Hz 真物理 3D 实时闭环控制</strong>（支持鼠标拖拽旋转视角、滚轮缩放、WASD/QE/空格遥控、推搡与摩擦调节），也可一键切换观看仿真视频。
+        </p>
+      </div>
+
+      <!-- 9 款轮腿卡片选择器 -->
+      <div class="robot-grid rv" id="robotGrid" role="tablist" aria-label="选择轮腿机器人"></div>
+
+      <!-- 交互仿真主舞台 -->
+      <div class="glass-card playground-shell rv">
+        <div class="skill-picker-head">点击选择仿真演示具体功能</div>
+        <div class="composer">
+          <div class="seg" id="skillTabs" role="tablist" aria-label="选择预设动作">
+            <button class="active" data-skill="jump">原地跳跃</button>
+            <button data-skill="sprint">前进与助跑跳跃</button>
+            <button data-skill="fly">飞坡跨坑（17° / 60 cm）</button>
+            <button data-skill="ramp">24° 陡坡直上</button>
+            <button data-skill="stairs">连续上台阶（2.5 cm × 8）</button>
+            <button data-skill="step2">跳两级台阶（20+20 cm）</button>
+            <button data-skill="gap">跳横板（27×35 cm）</button>
+            <button data-skill="spin">倒车与小陀螺</button>
+            <button data-skill="height">连续变腿高</button>
+            <button data-skill="manual">手动键盘遥控</button>
+          </div>
+          <div class="chips" id="robotMetaChips"></div>
+        </div>
+
+        <div class="stage-layout">
+          <!-- 左侧：3D / WASM 视口舞台 -->
+          <div class="viewport-box">
+            <div class="viewport-top">
+              <div class="hud-pill status-slot" id="engineStatusPill">
+                <span class="dot"></span>
+                <span id="engineStatusText">正在初始化 MuJoCo WASM + ONNX 3D 真物理引擎...</span>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="hud-pill" id="btnToggleVideo" type="button">切换仿真视频</button>
+                <button class="hud-pill" id="btnTryLoadWasm" type="button">重载 3D 引擎</button>
+                <button class="hud-pill" id="btnResetSim" type="button">重置姿态</button>
+              </div>
+            </div>
+
+            <canvas class="sim-canvas-3d" id="sim3dCanvas" width="960" height="500"></canvas>
+            <canvas class="sim-canvas" id="simCanvas" width="960" height="500" style="display:none;"></canvas>
+            <video class="sim-video" id="robotDemoVideo" autoplay loop muted playsinline webkit-playsinline="true" x5-playsinline="true" preload="metadata" controls style="display:none;"></video>
+
+            <div class="playbar">
+              <div class="playbar-left">
+                <button class="mini-btn active" id="btnPlayPause" type="button">暂停</button>
+                <button class="mini-btn" id="btnJumpTrigger" type="button">立即起跳（空格）</button>
+                <button class="mini-btn" id="btnPushTrigger" type="button">施加外力推搡</button>
+              </div>
+              <div class="playbar-right">
+                <span class="hint-keys">鼠标左键拖拽旋转 · 滚轮缩放 · 键盘 W/S/A/D/Q/E/空格 遥控</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右侧：实时参数与遥测面板 -->
+          <aside class="control-panel" aria-label="实时仿真控制">
+            <div class="ctrl-head">
+              <span>实时指令与环境扰动</span>
+              <span class="chip muted num" id="simClock">0.00 秒</span>
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-row"><span>目标前进速度</span><strong id="valVx">+0.00 米/秒</strong></div>
+              <input type="range" id="slVx" min="-3.0" max="3.0" step="0.05" value="0.0" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-row"><span>目标自转角速</span><strong id="valWz">+0.0 弧度/秒</strong></div>
+              <input type="range" id="slWz" min="-12.0" max="12.0" step="0.2" value="0.0" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-row"><span>目标机身腿高</span><strong id="valH">30.0 厘米</strong></div>
+              <input type="range" id="slH" min="12" max="68" step="0.5" value="30" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-row"><span>地面摩擦系数</span><strong id="valFric">1.00</strong></div>
+              <input type="range" id="slFric" min="0.40" max="1.40" step="0.05" value="1.00" />
+            </div>
+
+            <div class="tel-box">
+              <div class="tel-box-title">
+                <span>实时高度跟踪（目标/实际）</span>
+                <span class="num" id="telPeak">峰值 0.0 厘米</span>
+              </div>
+              <canvas class="tel-canvas" id="telCanvas" width="276" height="92"></canvas>
+            </div>
+
+            <div class="tel-box">
+              <div class="tel-box-title">
+                <span>已装载真物理模型包</span>
+              </div>
+              <div style="font-family:var(--font-mono); font-size:11px; color:#334155; line-height:1.45; overflow-wrap:anywhere;" id="modelDropPath">
+                models/wheelbipe_v14_2/
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <!-- 4 张实时指标读数卡 -->
+        <div class="readout-grid" id="readoutGrid">
+          <div class="readout-card">
+            <div class="readout-k">世界模型训练耗时</div>
+            <div class="readout-v num" id="roTime">训练 1.50 分钟</div>
+            <div class="readout-s" id="roTimeSub">单卡 RTX 4090 世界模型</div>
+          </div>
+          <div class="readout-card">
+            <div class="readout-k">整机质量与机械构型</div>
+            <div class="readout-v" id="roSpec">23.3 千克</div>
+            <div class="readout-s" id="roSpecSub">6 闭环并联 + 线性气弹簧</div>
+          </div>
+          <div class="readout-card">
+            <div class="readout-k">实时跟踪速度</div>
+            <div class="readout-v num" id="roVx">+0.00 米/秒</div>
+            <div class="readout-s" id="roVxSub">包线上限 3.0 米/秒</div>
+          </div>
+          <div class="readout-card">
+            <div class="readout-k">实时机身高度</div>
+            <div class="readout-v num" id="roHeight">29.5 厘米</div>
+            <div class="readout-s" id="roHeightSub">站立基准 29.5 厘米</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 · 核心方法与实测数据 -->
+  <section class="sec" id="method">
+    <div class="wrap">
+      <div class="sec-head rv">
+        <div class="eyebrow">04 · 核心方法与多机型评测数据</div>
+        <h2>四项核心设计，让任意轮腿几分钟跑出多能力的策略。</h2>
+        <p>不依赖特定机型解析动力学，从跨构型自动标定、半隐式世界模型反传、梯度稳控到全量域随机化端到端打通。</p>
+      </div>
+
+      <div class="glass-card method-callout rv">
+        <div class="method-callout-tag">无外置视觉 / 雷达 · 纯本体底层控制</div>
+        <p>
+          <strong>纯本体底层运动策略（Proprioceptive Locomotion）</strong>：本框架训练的是无需相机、雷达或高程图的纯本体底层控制策略，仅依赖 IMU、关节状态与外部速度/腿高/起跳指令。机器人可纯盲通过陡坡、连续阶梯与 40 cm 高台盲下；面对两级台阶、横板或凹坑时，只需由操作手遥控或上层规划模块给出起跳时机指令，策略即可自主完成滞空姿态控制与盲落地缓冲，可直接作为实机遥控或上层视觉导航的执行底座。
+        </p>
+      </div>
+
+      <div class="method-grid rv">
+        <div class="glass-card method-card">
+          <span class="method-num">1</span>
+          <h3>声明式参数配置 + 通用可微正运动学（DiffFK）</h3>
+          <p>
+            新增开链、四闭环、五连杆或线性气弹簧轮腿仅需填写一份 TOML 配置，框架自动完成闭环约束注入、无用自由度焊接与多高度重力沉降标定；纯 PyTorch 运动树正运动学实时提供防劈叉与轮底离地间隙梯度，彻底告别手写闭链逆解。
+          </p>
+          <div class="pipe">
+            <div class="pipe-step"><strong>01 声明</strong><span>填写关节与电机参数</span></div>
+            <div class="pipe-step"><strong>02 编译</strong><span>自动注入闭环与碰撞体</span></div>
+            <div class="pipe-step"><strong>03 标定</strong><span>重力沉降生成复位表</span></div>
+            <div class="pipe-step"><strong>04 训练</strong><span>零改代码直接开跑</span></div>
+          </div>
+        </div>
+
+        <div class="glass-card method-card">
+          <span class="method-num">2</span>
+          <h3>半隐式世界模型 + 16 步想象梯度反传</h3>
+          <p>
+            512 并行环境配合 512×3 轻量世界模型预测广义加速度残差，通过 SO(3) 指数映射积分保证姿态正交性并叠加 DiffFK 轮心几何一致性约束；策略在 16 步（0.32 s）想象轨迹直接反传解析梯度，结合 CUDA Graph 采集更新，单卡仅占 3.6 GB 显存。
+          </p>
+          <div class="chips">
+            <span class="chip">512 环境 · 512×3 WM</span>
+            <span class="chip">SO(3) 半隐式积分</span>
+            <span class="chip">16 步 BPTT</span>
+            <span class="chip">DiffFK 几何一致损失</span>
+            <span class="chip">CUDA Graph 零同步</span>
+          </div>
+        </div>
+
+        <div class="glass-card method-card">
+          <span class="method-num">3</span>
+          <h3>高稳定性梯度优化与精确镜像对称</h3>
+          <p>
+            融合 MuonAdam 混合优化器、按腿部位置与轮速分组的梯度幅值裁剪（ActionLayout）、双 Critic 下界与输入梯度平滑、步间中位数伴随梯度裁剪及梯度尖峰门控，并引入矢状面精确左右镜像对称增强，有效抑制大跳与越障时的梯度爆炸和腿部抖动。
+          </p>
+          <div class="chips">
+            <span class="chip">MuonAdam 混合优化</span>
+            <span class="chip">双 Critic + 梯度平滑</span>
+            <span class="chip">伴随裁剪 & 尖峰门控</span>
+            <span class="chip">ActionLayout 分组限幅</span>
+            <span class="chip">矢状面精确镜像对称</span>
+          </div>
+        </div>
+
+        <div class="glass-card method-card">
+          <span class="method-num">4</span>
+          <h3>电机外特性建模、跨尺度地形与六维域随机化</h3>
+          <p>
+            全流程集成四象限 PMSM 电机力矩-转速外特性限幅与按体型自动缩放的程序化越障地形（高台、坡道、飞坡、阶梯、两级台阶与横板），并在训练全程开启六维域随机化；策略仅依赖本体观测历史，训练完成即可一键导出 ONNX 与纯 C99 头文件。
+          </p>
+          <div class="chips">
+            <span class="chip">地面摩擦 0.55–1.35</span>
+            <span class="chip">质量缩放 ±12%</span>
+            <span class="chip">质心偏移 ±1.5 厘米</span>
+            <span class="chip">电机 PD ±15%</span>
+            <span class="chip">控制延迟 0–8 毫秒</span>
+            <span class="chip">周期外力推搡</span>
+            <span class="chip">PMSM 四象限限幅</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- AnyMotion 风格：闭环严格通过率 vs 训练时长交互曲线图 -->
+      <div class="glass-card curve-card rv" id="resultsChartCard">
+        <div class="curve-head">
+          <div>
+            <h3>闭环严格通过率随训练时长变化曲线</h3>
+            <p>每 200 轮实测检查点 · 单卡 RTX 4090 · 25 项多能力闭环严格评测 · 虚线标记首次达到 25/25 时刻，图例标注上线权重耗时</p>
+          </div>
+          <div class="seg" id="curveFilterTabs" role="tablist" aria-label="曲线范围">
+            <button class="active" data-family="all">全部 9 款</button>
+          </div>
+        </div>
+        <div class="curve-stage" id="curveStage">
+          <svg id="curveSvg" viewBox="0 0 1120 340" preserveAspectRatio="xMidYMid meet" role="img" aria-label="闭环严格通过率与训练分钟曲线图"></svg>
+          <div class="curve-tooltip" id="curveTooltip" style="display:none;"></div>
+        </div>
+        <div class="curve-legend" id="curveLegend"></div>
+      </div>
+
+      <!-- 三项实测数据表（从上到下依次完整展示） -->
+      <div class="glass-card table-card rv">
+        <div class="showcase-top" style="margin-bottom:0;">
+          <strong class="table-card-title">九款轮腿参数与训练状态</strong>
+          <span class="chip muted">测试平台：单卡 RTX 4090 (24 GB) · MuJoCo-Warp</span>
+        </div>
+        <div class="table-wrap" id="tableRobots"></div>
+      </div>
+
+      <div class="glass-card table-card rv" style="margin-top:18px;">
+        <div class="showcase-top" style="margin-bottom:0;">
+          <strong class="table-card-title">收敛速度消融对比</strong>
+          <span class="chip muted">华南虎轮腿 · 单卡 RTX 4090</span>
+        </div>
+        <div class="table-wrap" id="tableAblation"></div>
+      </div>
+
+      <div class="glass-card table-card rv" style="margin-top:18px;">
+        <div class="showcase-top" style="margin-bottom:0;">
+          <strong class="table-card-title">域随机化配置</strong>
+          <span class="chip muted">训练全程开启 · 六维域随机化</span>
+        </div>
+        <div class="table-wrap" id="tableDr"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 · 参考论文、开源代码、机械结构来源与一键复现 -->
+  <section class="sec band" id="sources">
+    <div class="wrap">
+      <div class="sec-head rv">
+        <div class="eyebrow">05 · 参考论文、开源代码与机械结构来源</div>
+        <h2>站在优秀开源生态的肩膀上</h2>
+      </div>
+
+      <!-- 论文与核心开源算法来源卡片（仅保留标题与网址） -->
+      <div class="ref-grid rv" id="refGrid"></div>
+
+      <!-- 9 款轮腿机械结构上游仓库表 -->
+      <div class="glass-card table-card rv">
+        <div class="showcase-top" style="margin-bottom:0;">
+          <strong style="font-size:15px;">九款测试轮腿机械结构上游仓库</strong>
+        </div>
+        <div class="table-wrap" id="mechSourceTable"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="wrap">
+      <p style="margin:0 0 8px;">
+        <strong>RapidWM_WheelLeg_RL（世界模型开源框架）</strong> ·
+        <a href="https://github.com/RadiantForever/RapidWM_WheelLeg_RL" target="_blank" rel="noopener">GitHub 开源主仓</a>
+      </p>
+      <p style="margin:0;">
+        特别致谢：MuJoCo · MuJoCo Warp · BlinkMimic · SuperMimic · SuperMimic-wheelbipe · MimicNow · AnyMotion · Muon · 华南理工大学华南虎战队（wheeled-legged_RL）· RMInfantry · 复旦大学星云EGA战队（fudan_rl_wheel_leg）· 本末 TITA · 辽科大 COD · 妙动 Open-Beni · 逐际动力 TRON 1/2。
+      </p>
+      <div class="foot-stats">
+        <div class="foot-map" aria-label="全球访问地图">
+          <script type="text/javascript" id="mapmyvisitors" src="https://mapmyvisitors.com/map.js?d=ZYd8g_iyLzYCtdUpm4nmhSIDYvbYI2a-xjTw4RJRyts&cl=ffffff&w=a"></script>
+          <noscript>
+            <a href="https://mapmyvisitors.com/web/1caa2" title="Visit tracker" target="_blank" rel="noopener">
+              <img src="https://mapmyvisitors.com/map.png?d=ZYd8g_iyLzYCtdUpm4nmhSIDYvbYI2a-xjTw4RJRyts&cl=ffffff" alt="全球访问地图" />
+            </a>
+          </noscript>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="js/mujoco_live.js?v=20261229interp"></script>
+  <script src="js/robots_data.js?v=20261229n"></script>
+  <script src="js/wasm_runtime.js?v=20261229mobile2"></script>
+  <script src="js/app.js?v=20261229mobile2"></script>
+</body>
+</html>

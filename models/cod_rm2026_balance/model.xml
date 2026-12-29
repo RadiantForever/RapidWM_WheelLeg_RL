@@ -1,0 +1,155 @@
+<mujoco model="COD-2026-Balance-2.0">
+  <option timestep="0.002" integrator="implicitfast" solver="Newton" iterations="25" ls_iterations="20" cone="pyramidal" /><default>
+    <geom contype="1" conaffinity="0" />
+  </default>
+  <compiler angle="radian" />
+  
+  <asset>
+    <mesh name="base_link" file="meshes/base_link.stl" />
+    <mesh name="Left_front_link" file="meshes/Left_front_link.stl" />
+    <mesh name="Left_front_child1_link" file="meshes/Left_front_child1_link.stl" />
+    <mesh name="Left_front_child2_link" file="meshes/Left_front_child2_link.stl" />
+    <mesh name="Left_front_child3_link" file="meshes/Left_front_child3_link.stl" />
+    <mesh name="Left_rear_link" file="meshes/Left_rear_link.stl" />
+    <mesh name="Left_rear_child1_link" file="meshes/Left_rear_child1_link.stl" />
+    <mesh name="Left_Wheel_link" file="meshes/Left_Wheel_link.stl" />
+    <mesh name="Right_front_link" file="meshes/Right_front_link.stl" />
+    <mesh name="Right_front_child1_link" file="meshes/Right_front_child1_link.stl" />
+    <mesh name="Right_front_child2_link" file="meshes/Right_front_child2_link.stl" />
+    <mesh name="Right_front_child3_link" file="meshes/Right_front_child3_link.stl" />
+    <mesh name="Right_rear_link" file="meshes/Right_rear_link.stl" />
+    <mesh name="Right_rear_child1_link" file="meshes/Right_rear_child1_link.stl" />
+    <mesh name="Right_Wheel_link" file="meshes/Right_Wheel_link.stl" />
+  <texture name="web_studio_sky" type="skybox" builtin="gradient" rgb1="0.80 0.86 0.93" rgb2="0.62 0.70 0.82" width="512" height="512" /><texture name="web_studio_grid_tex" type="2d" builtin="checker" rgb1="0.52 0.58 0.66" rgb2="0.42 0.48 0.56" mark="edge" markrgb="0.32 0.38 0.46" width="512" height="512" /><material name="web_studio_grid_mat" texture="web_studio_grid_tex" texuniform="true" texrepeat="1.0 1.0" reflectance="0.03" /></asset>
+  <worldbody>
+    <geom name="floor" type="plane" size="80 80 0.05" contype="1" conaffinity="3" friction="1.0 0.01 0.001" material="web_studio_grid_mat" /><body name="base_link" pos="0 0 0.4400"><freejoint name="root" /><geom type="mesh" rgba="1 1 1 1" mesh="base_link" contype="0" conaffinity="0" />
+    
+    <body name="Left_front_link" pos="-0.0193913970142603 -0.183699995279312 -0.0500000007450581" quat="0.999639720260025 0 0.0268408211211672 0">
+      <inertial pos="0.032009 -0.002932 -0.003563" quat="0.472786 0.528055 0.525808 0.470275" mass="0.7" diaginertia="0.000152893 0.000125485 2.9469e-05" />
+      <joint name="Left_front_joint" pos="0 0 0" axis="0 1 0" damping="0.1" range="-1 1" ref="0.0536880917028041" />
+      <geom type="mesh" rgba="0.89804 0.91765 0.92941 1" mesh="Left_front_link" contype="0" conaffinity="0" />
+      
+      <body name="Left_front_child1_link" pos="0.0993861630558967 0.00144999998155981 -0.0110630290582782" quat="0.996468680646304 0 -0.0839652814621312 0">
+        <inertial pos="-0.038168 0.0023981 -0.022193" quat="0.612915 0.352613 0.352613 0.612915" mass="0.25" diaginertia="5.3755e-05 5.27361e-05 1.58089e-06" />
+        <joint name="Left_front_child1_joint" pos="0 0 0" axis="0 1 0" damping="0.02" range="-1.35 0" ref="-0.168128522120497" />
+        <geom type="mesh" rgba="1 1 1 1" mesh="Left_front_child1_link" contype="0" conaffinity="0" />
+        
+        <body name="Left_front_child2_link" pos="-0.102130107581615 -0.0020000000949949 -0.0593843497335912" quat="0.999487570386298 0 0.0320093211939239 0">
+          <inertial pos="-0.070408 -0.0065 0.055735" quat="0.300789 0.639942 0.639942 0.300789" mass="0.45" diaginertia="0.00027733 0.000261923 1.71071e-05" />
+          <joint name="Left_front_child2_joint" pos="0 0 0" axis="0 1 0" damping="0.02" range="0 0.98" ref="0.0640295831404481" />
+          <site name="Left_front_site1" pos="-0.0979999974370003 -0.000449999992270023 0.0665000006556511" size="0.005" rgba="1 0 0 1" />
+          <geom type="mesh" rgba="1 1 1 1" mesh="Left_front_child2_link" contype="0" conaffinity="0" />
+         
+          
+          <body name="Left_front_child3_link" pos="-0.131926640868187 0.00100000004749745 0.116078659892082" quat="0.997675514383342 0 -0.0681437304521379 0">
+            <inertial pos="-0.056516 0.0047872 -0.0018655" quat="0.50818 0.491683 0.491683 0.50818" mass="0.25" diaginertia="4.8247e-05 4.75555e-05 1.17022e-06" />
+            <joint name="Left_front_child3_joint" pos="0 0 0" axis="0 1 0" damping="0.02" range="-1.3 0" ref="-0.136393162727649" />
+            <site name="Left_front_site2" pos="-0.115000002086163 4.99999987368938e-05 -0.00499999988824129" size="0.005" rgba="1 0 0 1" />  
+            <geom type="mesh" rgba="1 1 1 1" mesh="Left_front_child3_link" contype="0" conaffinity="0" />
+          
+          </body> 
+        </body>
+      </body>
+    </body>
+    
+    <body name="Left_rear_link" pos="-0.0193913970142603 -0.159700006246567 -0.0500000007450581" quat="0.993835022794242 0 -0.11086905550048 0">
+      <inertial pos="-0.088717 -0.014548 -0.002836" quat="0.504264 0.494926 0.493803 0.506877" mass="0.7" diaginertia="0.0015394 0.00142065 0.000124696" />
+      <joint name="Left_rear_joint" pos="0 0 0" axis="0 -1 0" damping="0.1" range="-1 1" ref="0.222194903372579" />
+      <site name="Left_rear_site1" pos="-0.100500002503395 -0.025000000372529 -0.00350000010803342" size="0.005" rgba="1 1 0 1" />           
+      <geom type="mesh" rgba="1 1 1 1" mesh="Left_rear_link" contype="0" conaffinity="0" />
+      
+     
+      <body name="Left_rear_child1_link" pos="-0.214882969856262 -0.0234999991953373 -0.00709286984056245" quat="0.993468421686598 0 0.114107384123639 0">
+        <inertial pos="0.077559 -0.0084721 -0.050638" quat="0.322031 0.62952 0.62952 0.322031" mass="0.75" diaginertia="0.0026525 0.00255923 9.97263e-05" />
+        <joint name="Left_rear_child1_joint" pos="0 0 0" axis="0 1 0" damping="0.05" range="0 1.35" ref="0.228712940206277" />
+        <site name="Left_rear_site2" pos="-0.0379999987781048 0 0.0500000007450581" size="0.005" rgba="1 1 0 1" />         
+        <geom type="mesh" rgba="1 1 1 1" mesh="Left_rear_child1_link" contype="0" conaffinity="0" />
+        
+        <body name="Left_Wheel_link" pos="0.208982676267632 -0.024550000205636 -0.144368425011623" quat="0.999994689415678 0 -0.00325900911956268 0">
+          <inertial pos="0.00015229 -0.0099965 -0.00013677" quat="0.583036 0.400153 0.400171 0.582932" mass="0.9" diaginertia="0.00043712 0.000230405 0.000228895" />
+          <joint name="Left_Wheel_joint" pos="0 0 0" axis="0 1 0" damping="0.01" ref="-0.00651802955161739" limited="false" />
+          <geom type="mesh" rgba="0.79216 0.81961 0.93333 1" mesh="Left_Wheel_link" contype="0" conaffinity="0" />
+        
+        <geom name="Left_Wheel_link_wheel_cyl" type="cylinder" pos="-3.58324e-10 -0.0019 -3.9288e-10" quat="0.707107 -0.707107 0 0" size="0.0581 0.0281" contype="2" conaffinity="1" friction="1.0 0.01 0.001" rgba="0.1 0.1 0.1 0.0" /></body>
+      </body>
+    </body>
+    
+    <body name="Right_front_link" pos="-0.0193913970142603 0.181700006127357 -0.0500000007450581" quat="0.999952489304357 0 -0.00974777584987404 0">
+      <inertial pos="0.025832 0.0043356 -0.0054908" quat="0.443683 0.548461 0.550587 0.446308" mass="0.7" diaginertia="0.000152213 0.00012511 2.90948e-05" />
+      <joint name="Right_front_joint" pos="0 0 0" axis="0 -1 0" damping="0.1" range="-1 1" ref="0.0194958600940338" />
+      <geom type="mesh" rgba="0.89804 0.91765 0.92941 1" mesh="Right_front_link" contype="0" conaffinity="0" />
+      
+      <body name="Right_front_child1_link" pos="0.0978147089481354 0.000549999997019768 -0.0207914244383574" quat="0.998326393603803 0 -0.0578308899639651 0">
+        <inertial pos="-0.050846 -0.0047941 -0.028159" quat="0.609195 0.359001 0.359001 0.609195" mass="0.25" diaginertia="5.3061e-05 5.23561e-05 1.19993e-06" />
+        <joint name="Right_front_child1_joint" pos="0 0 0" axis="0 1 0" damping="0.02" range="-1.35 0 " ref="-0.115726350233605" />
+        <geom type="mesh" rgba="1 1 1 1" mesh="Right_front_child1_link" contype="0" conaffinity="0" />
+        
+        <body name="Right_front_child2_link" pos="-0.103349462151527 0.0020000000949949 -0.0572359040379525" quat="0.999640391429707 0 0.0268158129144563 0">
+          <inertial pos="-0.067449 0.006444 0.058262" quat="0.287002 0.646243 0.646243 0.287002" mass="0.45" diaginertia="0.00027735 0.000261944 1.71164e-05" />
+          <joint name="Right_front_child2_joint" pos="0 0 0" axis="0 -1 0" damping="0.02" range="-0.98 0" ref="-0.0536380575638242" />
+          <site name="Right_front_site1" pos="-0.0948000028729439 -0.00205000001005828 0.0710000023245811" size="0.005" rgba="1 0 0 1" />
+          <geom type="mesh" rgba="0.77647 0.75686 0.73725 1" mesh="Right_front_child2_link" contype="0" conaffinity="0" />
+          
+          <body name="Right_front_child3_link" pos="-0.126832127571106 -0.00100000004749745 0.121624439954758" quat="0.998905449815783 0 -0.0467750182076722 0">
+            <inertial pos="-0.056417 -0.0047872 -0.0038317" quat="0.516662 0.482763 0.482763 0.516662" mass="0.25" diaginertia="4.8247e-05 4.7555e-05 1.17023e-06" />
+            <joint name="Right_front_joint3_joint" pos="0 0 0" axis="0 -1 0" damping="0.02" ref="0.0935841797851706" />
+            <site name="Right_front_site2" pos="-0.115000002086163 -4.99999987368938e-05 -0.00700000021606684" size="0.005" rgba="1 0 0 1" />              
+            <geom type="mesh" rgba="1 1 1 1" mesh="Right_front_child3_link" contype="0" conaffinity="0" />
+          
+          </body>
+        </body>
+      </body>
+    </body>
+    
+    <body name="Right_rear_link" pos="-0.0193913970142603 0.159700006246567 -0.0500000007450581" quat="0.995614362682962 0 -0.0935523426718925 0">
+      <inertial pos="-0.088564 0.014548 -0.0059225" quat="0.515415 0.48495 0.486028 0.512784" mass="0.7" diaginertia="0.0015394 0.00142064 0.000124697" />
+      <joint name="Right_rear_joint" pos="0 0 0" axis="0 1 0" damping="0.1" range="-1 1" ref="-0.18737868271743" />
+      <site name="Right_rear_site1" pos="-0.100000001490116 0.0225000008940697 -0.00800000037997961" size="0.005" rgba="1 1 0 1" />         
+      <geom type="mesh" rgba="1 1 1 1" mesh="Right_rear_link" contype="0" conaffinity="0" />
+      
+      <body name="Right_rear_child1_link" pos="-0.214505851268768 0.0234999991953373 -0.0145684685558075" quat="0.997149766459117 0 0.0754476192502341 0">
+        <inertial pos="0.079808 0.0083536 -0.058254" quat="0.308464 0.636278 0.636278 0.308464" mass="0.75" diaginertia="0.0026518 0.00255881 9.92948e-05" />
+        <joint name="Right_rear_child1_joint" pos="0 0 0" axis="0 -1 0" damping="0.05" range="-1.35 0" ref="-0.151038767734106" />
+        <site name="Right_rear_site2" pos="-0.0350000001490116 0 0.0500000007450581" size="0.005" rgba="1 1 0 1" />           
+        <geom type="mesh" rgba="1 1 1 1" mesh="Right_rear_child1_link" contype="0" conaffinity="0" />
+        
+        <body name="Right_Wheel_link" pos="0.202605336904525 0.024550000205636 -0.153189688920976" quat="0.999834930762535 0 0.0181689632912122 0">
+          <inertial pos="0.00017762 0.0099965 -0.00010174" quat="0.706853 0.0171001 0.0170535 0.706948" mass="0.9" diaginertia="0.00043712 0.000230404 0.000228896" />
+          <joint name="Right_Wheel_joint" pos="0 0 0" axis="0 -1 0" damping="0.01" ref="-0.0363399274668917" limited="false" />
+          <geom type="mesh" rgba="0.79216 0.81961 0.93333 1" mesh="Right_Wheel_link" contype="0" conaffinity="0" />
+        
+        <geom name="Right_Wheel_link_wheel_cyl" type="cylinder" pos="9.59416e-11 0.0019 6.78605e-10" quat="0.707107 0.707107 0 -0" size="0.0581 0.0281" contype="2" conaffinity="1" friction="1.0 0.01 0.001" rgba="0.1 0.1 0.1 0.0" /></body>
+      </body>
+    </body>
+  <inertial pos="-0.019917 -0.00040396 0.021412" mass="11" diaginertia="0.234 0.154 0.141" /><geom name="base_link_chassis_box" type="box" pos="-0.0193914 -3.17526e-09 0.00713159" size="0.29068 0.23515 0.234054" contype="2" conaffinity="1" rgba="0.2 0.5 0.9 0.0" /></body><geom name="web_fly_approach" type="box" pos="-1.4385 10.0000 0.0845" size="1.4385 1.2000 0.0845" contype="1" conaffinity="3" friction="1.15 0.01 0.001" rgba="0.28 0.56 0.84 1" />
+<geom name="web_fly_land" type="box" pos="3.0955 10.0000 0.0845" size="1.6925 1.2000 0.0845" contype="1" conaffinity="3" friction="1.15 0.01 0.001" rgba="0.28 0.56 0.84 1" />
+<geom name="web_fly_ramp" type="box" pos="0.4952 10.0000 0.2883" quat="0.989118 0 -0.147123 0" size="0.5085 0.3680 0.0300" contype="1" conaffinity="3" friction="1.15 0.01 0.001" rgba="0.90 0.52 0.16 1" />
+<geom name="web_fly_rail_L" type="box" pos="0.4865 10.4280 0.2375" size="0.4865 0.0600 0.2375" contype="1" conaffinity="3" friction="0.8 0.01 0.001" rgba="0.52 0.56 0.62 1" />
+<geom name="web_fly_rail_R" type="box" pos="0.4865 9.5720 0.2375" size="0.4865 0.0600 0.2375" contype="1" conaffinity="3" friction="0.8 0.01 0.001" rgba="0.52 0.56 0.62 1" />
+<geom name="web_2step_s1" type="box" pos="0.3960 30.0000 0.0910" size="0.3960 1.3500 0.0910" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.28 0.56 0.82 1" />
+<geom name="web_2step_s2" type="box" pos="2.1920 30.0000 0.1820" size="1.4000 1.3500 0.1820" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.18 0.42 0.72 1" />
+<geom name="web_beam_bar" type="box" pos="0.1365 -10.0000 0.0980" size="0.1365 0.5330 0.0980" contype="1" conaffinity="3" friction="1.0 0.01 0.001" rgba="0.50 0.55 0.62 1" />
+<geom name="web_beam_curb_L" type="box" pos="0.1000 -9.5520 0.0635" size="1.8000 0.0800 0.0635" contype="1" conaffinity="3" friction="1.0 0.01 0.001" rgba="0.76 0.66 0.42 1" />
+<geom name="web_beam_curb_R" type="box" pos="0.1000 -10.4480 0.0635" size="1.8000 0.0800 0.0635" contype="1" conaffinity="3" friction="1.0 0.01 0.001" rgba="0.76 0.66 0.42 1" />
+<geom name="web_steep_ramp" type="box" pos="0.8892 -20.0000 0.3439" quat="0.980019 0 -0.198906 0" size="0.9529 1.1000 0.0300" contype="1" conaffinity="3" friction="1.2 0.01 0.001" rgba="0.88 0.46 0.24 1" />
+<geom name="web_steep_deck" type="box" pos="3.0050 -20.0000 0.3715" size="1.2500 1.1500 0.3715" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.72 0.36 0.20 1" />
+<geom name="web_stair_0" type="box" pos="0.0900 20.0000 0.0122" size="0.0900 1.1000 0.0122" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_1" type="box" pos="0.2700 20.0000 0.0244" size="0.0900 1.1000 0.0244" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_2" type="box" pos="0.4500 20.0000 0.0366" size="0.0900 1.1000 0.0366" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_3" type="box" pos="0.6300 20.0000 0.0488" size="0.0900 1.1000 0.0488" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_4" type="box" pos="0.8100 20.0000 0.0610" size="0.0900 1.1000 0.0610" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_5" type="box" pos="0.9900 20.0000 0.0732" size="0.0900 1.1000 0.0732" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_6" type="box" pos="1.1700 20.0000 0.0854" size="0.0900 1.1000 0.0854" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_7" type="box" pos="1.3500 20.0000 0.0976" size="0.0900 1.1000 0.0976" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_top" type="box" pos="2.6400 20.0000 0.0976" size="1.2000 1.1000 0.0976" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.78 0.55 0.26 1" /><light name="web_studio_key" pos="-4 -6 11" dir="0.32 0.48 -1" diffuse="0.60 0.60 0.58" specular="0.14 0.14 0.14" directional="true" castshadow="true" /><light name="web_studio_fill" pos="6 5 9" dir="-0.35 -0.30 -1" diffuse="0.18 0.20 0.24" specular="0.04 0.04 0.04" directional="true" castshadow="false" /></worldbody>
+  
+  <equality>
+      <connect name="Left_loop1" site1="Left_front_site1" site2="Left_rear_site1" solref="0.001 1" solimp="0.99 0.99 0.01 0.5 2" />
+      <connect name="Left_loop2" site1="Left_front_site2" site2="Left_rear_site2" solref="0.001 1" solimp="0.99 0.99 0.01 0.5 2" />
+      <connect name="Right_loop1" site1="Right_front_site1" site2="Right_rear_site1" solref="0.001 1" solimp="0.99 0.99 0.01 0.5 2" />
+      <connect name="Right_loop2" site1="Right_front_site2" site2="Right_rear_site2" solref="0.001 1" solimp="0.99 0.99 0.01 0.5 2" />
+    </equality>
+
+  <actuator>
+    <general name="Left_front_joint_actuator" joint="Left_front_joint" gaintype="fixed" biastype="affine" gainprm="92 0 0" biasprm="0 -92 -3.6" ctrllimited="false" forcelimited="true" forcerange="-70 70" /><general name="Left_rear_joint_actuator" joint="Left_rear_joint" gaintype="fixed" biastype="affine" gainprm="92 0 0" biasprm="0 -92 -3.6" ctrllimited="false" forcelimited="true" forcerange="-70 70" /><general name="Left_Wheel_joint_actuator" joint="Left_Wheel_joint" gaintype="fixed" biastype="affine" gainprm="0.6 0 0" biasprm="0 0 -0.6" ctrllimited="false" forcelimited="true" forcerange="-16 16" /><general name="Right_front_joint_actuator" joint="Right_front_joint" gaintype="fixed" biastype="affine" gainprm="92 0 0" biasprm="0 -92 -3.6" ctrllimited="false" forcelimited="true" forcerange="-70 70" /><general name="Right_rear_joint_actuator" joint="Right_rear_joint" gaintype="fixed" biastype="affine" gainprm="92 0 0" biasprm="0 -92 -3.6" ctrllimited="false" forcelimited="true" forcerange="-70 70" /><general name="Right_Wheel_joint_actuator" joint="Right_Wheel_joint" gaintype="fixed" biastype="affine" gainprm="0.6 0 0" biasprm="0 0 -0.6" ctrllimited="false" forcelimited="true" forcerange="-16 16" /></actuator>
+  <visual><global offwidth="1920" offheight="1080" /><quality offsamples="4" shadowsize="4096" /><headlight diffuse="0.26 0.26 0.28" ambient="0.20 0.21 0.23" specular="0.08 0.08 0.08" /></visual></mujoco>

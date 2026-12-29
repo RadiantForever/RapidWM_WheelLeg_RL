@@ -1,0 +1,98 @@
+<mujoco model="beni">
+  <option timestep="0.005" integrator="implicitfast" solver="Newton" iterations="20" ls_iterations="20" cone="pyramidal" /><compiler angle="radian" />
+  <asset>
+    
+    <material name="mat_beni" texuniform="false" specular="0.672" shininess="0.452" rgba="0.86 0.89 0.94 1">
+      </material>
+    
+    <mesh name="BASE_VIS" file="meshes/BASE_VIS.stl" inertia="shell" refpos="0 0.11 0" refquat="0.707106781187 -0.707106781187 0 0" />
+    <mesh name="HEAD_VIS" file="meshes/HEAD_VIS.stl" inertia="shell" refpos="0 0.1469 0" refquat="0.707106781187 -0.707106781187 0 0" />
+    <mesh name="L1_VIS" file="meshes/L1_VIS.stl" inertia="shell" refpos="0 0.11 -0.048" refquat="0.69916673425 -0.69916673425 -0.10566871684 0.10566871684" />
+    <mesh name="L2_VIS" file="meshes/L2_VIS.stl" inertia="shell" refpos="-0.0668735542388 0.0893135855337 -0.072" refquat="0.651288474746 -0.651288474746 -0.275360350565 0.275360350565" />
+    <mesh name="LW_VIS" file="meshes/LW_VIS.stl" inertia="shell" refpos="-0.0130718474213 0.0370605823327 -0.08" refquat="0.651288474746 -0.651288474746 -0.275360350565 0.275360350565" />
+    <mesh name="R1_VIS" file="meshes/R1_VIS.stl" inertia="shell" refpos="0 0.11 0.048" refquat="0.69916673425 -0.69916673425 -0.10566871684 0.10566871684" />
+    <mesh name="R2_VIS" file="meshes/R2_VIS.stl" inertia="shell" refpos="-0.0668735542388 0.0893135855337 0.072" refquat="0.651288474746 -0.651288474746 -0.275360350565 0.275360350565" />
+    <mesh name="RW_VIS" file="meshes/RW_VIS.stl" inertia="shell" refpos="-0.0130718474213 0.0370605823327 0.08" refquat="0.651288474746 -0.651288474746 -0.275360350565 0.275360350565" />
+  <texture name="web_studio_sky" type="skybox" builtin="gradient" rgb1="0.80 0.86 0.93" rgb2="0.62 0.70 0.82" width="512" height="512" /><texture name="web_studio_grid_tex" type="2d" builtin="checker" rgb1="0.52 0.58 0.66" rgb2="0.42 0.48 0.56" mark="edge" markrgb="0.32 0.38 0.46" width="512" height="512" /><material name="web_studio_grid_mat" texture="web_studio_grid_tex" texuniform="true" texrepeat="1.0 1.0" reflectance="0.03" /></asset>
+  <worldbody>
+    
+    <geom name="floor" type="plane" size="80 80 0.05" contype="1" conaffinity="3" friction="1.0 0.01 0.001" solref="0.01 1" material="web_studio_grid_mat" /><body name="base_link">
+      <joint name="root_joint" type="free" />
+      <inertial pos="-0.026830109 -0.00097765393 -0.0006967038800000001" mass="0.60837039" fullinertia="0.0005842953 0.0017198711 0.0016573369 4.5142416e-5 -1.617345e-5 2.7632628e-6" />
+      <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" material="mat_beni" mesh="BASE_VIS" />
+      <geom name="base_collision" group="3" type="box" pos="-0.005 0 0" size="0.075 0.04 0.035" solref="0.01 1" />
+      <site name="imu_site" pos="0 0 0" size="0.01" rgba="0 1 0 0.5" />
+      
+      <camera name="depth_front" pos="0.07 0.03 -0.016" quat="0.5 0.5 -0.5 -0.5" fovy="86.529" />
+      <body name="head_intermediate" pos="-0.000 0 0.0">
+        <inertial pos="0 0 0" mass="1e-9" fullinertia="1e-9 1e-9 1e-9 0 0 0" />
+        <body name="head" pos="0 0 0.0369">
+          <inertial pos="0.0057515429 -3.3763401999999995e-5 0.030715793999999998" mass="0.22713973" fullinertia="0.00021585924 0.00023532522 0.00035076542 -1.4175017000000002e-7 -8.913237299999999e-7 1.6379191e-7" />
+          <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" material="mat_beni" mesh="HEAD_VIS" />
+          <geom name="head_collision" group="3" type="box" pos="0 0 0.045" size="0.055 0.06 0.035" solref="0.01 1" />
+          <site name="head_imu_site" pos="0 0 0" size="0.01" rgba="1 0 0 0.5" />
+        </body>
+      </body>
+      <body name="L1_Link" pos="0 0.048 0">
+        <inertial pos="-0.008230681600000001 -0.005782016300000001 0.0008501348800000001" mass="0.26100817" fullinertia="0.00010581644 0.00016271403000000002 0.00018314794 3.2467542e-5 6.1594071e-6 -1.2252857e-5" />
+        <joint name="L1" pos="0 0 0" axis="0 -1 0" range="-0.35 1.55" actuatorfrcrange="-1.375 1.375" armature="0.00016253425" frictionloss="0" damping="0" limited="true" />
+        <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" material="mat_beni" mesh="L1_VIS" />
+        <geom name="L1_collision" group="3" type="box" pos="-0.03 0.02 0.005" size="0.065 0.015 0.025" solref="0.01 1" />
+        <body name="L2_Link" pos="-0.07 0.024 0">
+          <inertial pos="0.00016609656 0.005196929800000001 -0.062290377999999993" mass="0.08287119" fullinertia="7.0858589e-5 7.582624900000001e-5 1.3020969e-5 9.7216964e-8 -5.991245400000001e-7 8.7535112e-6" />
+          <joint name="L2" pos="0 0 0" axis="0 -1 0" range="-0.7853981633974483 1.1344640137963142" actuatorfrcrange="-3.6 3.6" armature="0.00053748" frictionloss="0" damping="0" />
+          <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" material="mat_beni" mesh="L2_VIS" />
+          <geom group="3" pos="0.00 -0.0035 -0.035" type="box" size="0.0075 0.005 0.0325" solref="0.01 1" />
+          <geom name="L2_collision" group="3" type="cylinder" pos="0 0 -0.075" quat="0.7071067811865476 0.7071067811865475 0 0" size="0.025 0.01" solref="0.01 1" />
+          <body name="LW_Link" pos="0 0.008 -0.075">
+            <inertial pos="2.2944408999999998e-5 0.01067511 0.00017766532" mass="0.076978199" fullinertia="2.4617683e-5 3.9531034e-5 2.4625466e-5 -1.6383694e-8 7.8264342e-9 -1.4443679000000002e-7" />
+            <joint name="LW" pos="0 0 0" axis="0 -1 0" actuatorfrcrange="-0.6 0.6" armature="0" frictionloss="0" damping="0" limited="false" />
+            <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" material="mat_beni" mesh="LW_VIS" />
+            <geom group="3" pos="0 0.013 0" quat="0.7071067811865476 0.7071067811865475 0 0" type="cylinder" size="0.038 0.0105" solref="0.01 1" />
+          </body>
+        </body>
+      </body>
+      <body name="R1_Link" pos="0 -0.048 0">
+        <inertial pos="-0.008230681600000001 0.005782016300000001 0.0008501348800000001" mass="0.26100817" fullinertia="0.00010581644 0.00016271403000000002 0.00018314794 -3.2467542e-5 6.1594071e-6 1.2252857e-5" />
+        <joint name="R1" pos="0 0 0" axis="0 -1 0" range="-0.35 1.55" actuatorfrcrange="-1.375 1.375" armature="0.00016253425" frictionloss="0" damping="0" limited="true" />
+        <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" material="mat_beni" mesh="R1_VIS" />
+        <geom name="R1_collision" group="3" type="box" pos="-0.03 -0.02 0.005" size="0.065 0.015 0.025" solref="0.01 1" />
+        <body name="R2_Link" pos="-0.07 -0.024 0">
+          <inertial pos="0.00016609656 -0.005196929800000001 -0.062290377999999993" mass="0.08287119" fullinertia="7.0858589e-5 7.582624900000001e-5 1.3020969e-5 -9.7216964e-8 -5.991245400000001e-7 -8.7535112e-6" />
+          <joint name="R2" pos="0 0 0" axis="0 -1 0" range="-0.7853981633974483 1.1344640137963142" actuatorfrcrange="-3.6 3.6" armature="0.00053748" frictionloss="0" damping="0" />
+          <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" material="mat_beni" mesh="R2_VIS" />
+          <geom group="3" pos="0.00 0.0035 -0.035" type="box" size="0.0075 0.005 0.0325" solref="0.01 1" />
+          <geom name="R2_collision" group="3" type="cylinder" pos="0 0 -0.075" quat="0.7071067811865476 0.7071067811865475 0 0" size="0.025 0.01" solref="0.01 1" />
+          <body name="RW_Link" pos="0 -0.008 -0.075">
+            <inertial pos="2.2944408999999998e-5 -0.01067511 0.00017766532" mass="0.076978199" fullinertia="2.4617683e-5 3.9531034e-5 2.4625466e-5 1.6383694e-8 7.8264342e-9 1.4443679000000002e-7" />
+            <joint name="RW" pos="0 0 0" axis="0 -1 0" actuatorfrcrange="-0.6 0.6" armature="0" frictionloss="0" damping="0" limited="false" />
+            <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" material="mat_beni" mesh="RW_VIS" />
+            <geom group="3" pos="0 -0.013 0" quat="0.7071067811865476 0.7071067811865475 0 0" type="cylinder" size="0.038 0.0105" solref="0.01 1" />
+          </body>
+        </body>
+      </body>
+    </body>
+  <geom name="web_fly_approach" type="box" pos="-1.0460 10.0000 0.0615" size="1.0460 1.2000 0.0615" contype="1" conaffinity="3" friction="1.15 0.01 0.001" rgba="0.28 0.56 0.84 1" solref="0.01 1" />
+<geom name="web_fly_land" type="box" pos="2.1660 10.0000 0.0615" size="1.2310 1.2000 0.0615" contype="1" conaffinity="3" friction="1.15 0.01 0.001" rgba="0.28 0.56 0.84 1" solref="0.01 1" />
+<geom name="web_fly_ramp" type="box" pos="0.3627 10.0000 0.2018" quat="0.989155 0 -0.146878 0" size="0.3700 0.2650 0.0300" contype="1" conaffinity="3" friction="1.15 0.01 0.001" rgba="0.90 0.52 0.16 1" solref="0.01 1" />
+<geom name="web_fly_rail_L" type="box" pos="0.3540 10.3250 0.1740" size="0.3540 0.0600 0.1740" contype="1" conaffinity="3" friction="0.8 0.01 0.001" rgba="0.52 0.56 0.62 1" solref="0.01 1" />
+<geom name="web_fly_rail_R" type="box" pos="0.3540 9.6750 0.1740" size="0.3540 0.0600 0.1740" contype="1" conaffinity="3" friction="0.8 0.01 0.001" rgba="0.52 0.56 0.62 1" solref="0.01 1" />
+<geom name="web_2step_s1" type="box" pos="0.3500 30.0000 0.0300" size="0.3500 1.3500 0.0300" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.28 0.56 0.82 1" solref="0.01 1" />
+<geom name="web_2step_s2" type="box" pos="2.1000 30.0000 0.0600" size="1.4000 1.3500 0.0600" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.18 0.42 0.72 1" solref="0.01 1" />
+<geom name="web_beam_bar" type="box" pos="0.0600 -10.0000 0.0325" size="0.0600 0.4450 0.0325" contype="1" conaffinity="3" friction="1.0 0.01 0.001" rgba="0.50 0.55 0.62 1" solref="0.01 1" />
+<geom name="web_beam_curb_L" type="box" pos="0.1000 -9.6400 0.0275" size="1.8000 0.0800 0.0275" contype="1" conaffinity="3" friction="1.0 0.01 0.001" rgba="0.76 0.66 0.42 1" solref="0.01 1" />
+<geom name="web_beam_curb_R" type="box" pos="0.1000 -10.3600 0.0275" size="1.8000 0.0800 0.0275" contype="1" conaffinity="3" friction="1.0 0.01 0.001" rgba="0.76 0.66 0.42 1" solref="0.01 1" />
+<geom name="web_steep_ramp" type="box" pos="0.3237 -20.0000 0.1044" quat="0.980043 0 -0.198787 0" size="0.3388 1.1000 0.0300" contype="1" conaffinity="3" friction="1.2 0.01 0.001" rgba="0.88 0.46 0.24 1" solref="0.01 1" />
+<geom name="web_steep_deck" type="box" pos="1.8740 -20.0000 0.1320" size="1.2500 1.1500 0.1320" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.72 0.36 0.20 1" solref="0.01 1" />
+<geom name="web_stair_0" type="box" pos="0.0900 20.0000 0.0032" size="0.0900 1.1000 0.0032" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" solref="0.01 1" />
+<geom name="web_stair_1" type="box" pos="0.2700 20.0000 0.0065" size="0.0900 1.1000 0.0065" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" solref="0.01 1" />
+<geom name="web_stair_2" type="box" pos="0.4500 20.0000 0.0097" size="0.0900 1.1000 0.0097" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" solref="0.01 1" />
+<geom name="web_stair_3" type="box" pos="0.6300 20.0000 0.0130" size="0.0900 1.1000 0.0130" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" solref="0.01 1" />
+<geom name="web_stair_4" type="box" pos="0.8100 20.0000 0.0163" size="0.0900 1.1000 0.0163" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" solref="0.01 1" />
+<geom name="web_stair_5" type="box" pos="0.9900 20.0000 0.0195" size="0.0900 1.1000 0.0195" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" solref="0.01 1" />
+<geom name="web_stair_6" type="box" pos="1.1700 20.0000 0.0227" size="0.0900 1.1000 0.0227" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" solref="0.01 1" />
+<geom name="web_stair_7" type="box" pos="1.3500 20.0000 0.0260" size="0.0900 1.1000 0.0260" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" solref="0.01 1" />
+<geom name="web_stair_top" type="box" pos="2.6400 20.0000 0.0260" size="1.2000 1.1000 0.0260" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.78 0.55 0.26 1" solref="0.01 1" /><light name="web_studio_key" pos="-4 -6 11" dir="0.32 0.48 -1" diffuse="0.60 0.60 0.58" specular="0.14 0.14 0.14" directional="true" castshadow="true" /><light name="web_studio_fill" pos="6 5 9" dir="-0.35 -0.30 -1" diffuse="0.18 0.20 0.24" specular="0.04 0.04 0.04" directional="true" castshadow="false" /></worldbody>
+  <actuator>
+    <general name="L1_pos" joint="L1" gaintype="fixed" biastype="affine" gainprm="1.93 0 0" biasprm="0 -1.93 -0.071" ctrllimited="false" forcelimited="true" forcerange="-1.375 1.375" /><general name="L2_pos" joint="L2" gaintype="fixed" biastype="affine" gainprm="6.37 0 0" biasprm="0 -6.37 -0.234" ctrllimited="false" forcelimited="true" forcerange="-3.6 3.6" /><general name="LW" joint="LW" gaintype="fixed" biastype="affine" gainprm="0.004 0 0" biasprm="0 0 -0.004" ctrllimited="false" forcelimited="true" forcerange="-0.6 0.6" /><general name="R1_pos" joint="R1" gaintype="fixed" biastype="affine" gainprm="1.93 0 0" biasprm="0 -1.93 -0.071" ctrllimited="false" forcelimited="true" forcerange="-1.375 1.375" /><general name="R2_pos" joint="R2" gaintype="fixed" biastype="affine" gainprm="6.37 0 0" biasprm="0 -6.37 -0.234" ctrllimited="false" forcelimited="true" forcerange="-3.6 3.6" /><general name="RW" joint="RW" gaintype="fixed" biastype="affine" gainprm="0.004 0 0" biasprm="0 0 -0.004" ctrllimited="false" forcelimited="true" forcerange="-0.6 0.6" /></actuator>
+  <visual><global offwidth="1920" offheight="1080" /><quality offsamples="4" shadowsize="4096" /><headlight diffuse="0.26 0.26 0.28" ambient="0.20 0.21 0.23" specular="0.08 0.08 0.08" /></visual></mujoco>

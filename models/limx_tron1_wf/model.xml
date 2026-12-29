@@ -1,0 +1,132 @@
+<mujoco model="wheel_biped">
+    <compiler angle="radian" />
+    <size njmax="500" nconmax="100" />
+
+    <default>
+        <light castshadow="false" diffuse="1 1 1" />
+        <camera fovy="60" />
+        <default class="visual">
+            <geom contype="0" conaffinity="0" group="1" type="mesh" rgba="0.9 0.9 0.9 1.0" />
+        </default>
+        <joint armature="0.01" damping="0.01" />
+        <geom contype="1" conaffinity="1" condim="3" friction="0.6 0.005 0.0001" rgba="0.5 0.6 0.7 0.0" margin="0.001" group="0" />
+    </default>
+    <visual>
+        <rgba com="0.502 1.0 0 0.5" contactpoint="1.0 1.0 0.6 0.4" contactforce="0.2 0.98 0.2 0.8" />
+        <scale com="0.2" forcewidth="0.05" contactwidth="0.10" contactheight="0.04" />
+    <global offwidth="1920" offheight="1080" /><quality offsamples="4" shadowsize="4096" /><headlight diffuse="0.26 0.26 0.28" ambient="0.20 0.21 0.23" specular="0.08 0.08 0.08" /></visual>
+
+    <asset>
+        <mesh name="base_Link" file="meshes/base_Link.stl" />
+        <mesh name="abad_L_Link" file="meshes/abad_L_Link.stl" />
+        <mesh name="hip_L_Link" file="meshes/hip_L_Link.stl" />
+        <mesh name="knee_L_Link" file="meshes/knee_L_Link.stl" />
+        <mesh name="wheel_L_Link" file="meshes/wheel_L_Link.stl" />
+        <mesh name="abad_R_Link" file="meshes/abad_R_Link.stl" />
+        <mesh name="hip_R_Link" file="meshes/hip_R_Link.stl" />
+        <mesh name="knee_R_Link" file="meshes/knee_R_Link.stl" />
+        <mesh name="wheel_R_Link" file="meshes/wheel_R_Link.stl" />
+    <texture name="web_studio_sky" type="skybox" builtin="gradient" rgb1="0.80 0.86 0.93" rgb2="0.62 0.70 0.82" width="512" height="512" /><texture name="web_studio_grid_tex" type="2d" builtin="checker" rgb1="0.52 0.58 0.66" rgb2="0.42 0.48 0.56" mark="edge" markrgb="0.32 0.38 0.46" width="512" height="512" /><material name="web_studio_grid_mat" texture="web_studio_grid_tex" texuniform="true" texrepeat="1.0 1.0" reflectance="0.03" /></asset>
+
+    <asset>
+        <texture type="skybox" builtin="gradient" width="512" height="512" rgb1="1.0 1.0 1.0" rgb2="1.0 1.0 1.0" />
+        <texture name="texplane" type="2d" builtin="checker" rgb1="0.35 0.35 0.35" rgb2="0.55 0.55 0.55" width="512" height="512" mark="cross" markrgb=".8 .8 .8" />
+        <material name="matplane" reflectance="0.0" texture="texplane" texrepeat="1 1" texuniform="true" />
+    </asset>
+        <option timestep="0.002" integrator="implicitfast" solver="Newton" iterations="20" ls_iterations="20" cone="pyramidal" />
+
+    <worldbody>
+        <geom name="floor" pos="0 0 0" size="80 80 0.05" type="plane" material="web_studio_grid_mat" condim="3" />
+        <camera name="track" mode="trackcom" pos="0 -2.3 1.6" xyaxes="1 0 0 0 0.707 0.707" />
+        <body name="base_Link" pos="0 0 0.756191">
+            <inertial pos="0.0457123 0.000139854 0" quat="0.972578 -0.00615364 -0.232461 0.00398682" mass="9.595" diaginertia="0.154712 0.11093 0.0846371" />
+            <joint type="free" limited="false" damping="0.0000" stiffness="0.0000" armature="0" />
+            <site name="imu" pos="0 0 0.163809" />
+            <geom class="visual" rgba="0.79216 0.81961 0.93333 1" mesh="base_Link" pos="0 0 0.163809" contype="0" conaffinity="0" />
+            <geom name="base_collision" size="0.135 0.13 0.095" pos="0.03 0 0.091809" type="box" rgba="0 0 1 0" />
+
+            <body name="abad_L_Link" pos="0.05556 0.105 -0.096391">
+                <inertial pos="-0.06977 0.04479 0.00057" quat="0.595024 0.579772 0.394141 0.393019" mass="1.469" diaginertia="0.00252289 0.00208104 0.00139163" />
+                <joint name="abad_L_Joint" pos="0 0 0" axis="1 0 0" limited="true" range="-0.38397 1.39626" />
+                <geom class="visual" rgba="0.79216 0.81961 0.93333 1" mesh="abad_L_Link" contype="0" conaffinity="0" />
+                <geom name="abad_L_collision" type="cylinder" pos="-0.08 0 0" euler="1.57 0 0" size="0.05 0.025" rgba="0 0 1 0" />
+
+                <body name="hip_L_Link" pos="-0.077 0.0205 0">
+                    <inertial pos="-0.02869 -0.0477 -0.03992" quat="0.853885 0.192797 0.226903 0.426877" mass="2.3" diaginertia="0.0233264 0.0230229 0.00277548" />
+                    <joint name="hip_L_Joint" pos="0 0 0" axis="0 1 0" limited="true" range="-1.01229 1.39626" />
+                    <geom class="visual" rgba="1 1 1 1" mesh="hip_L_Link" contype="0" conaffinity="0" />
+                    <geom name="hip_L_collision" type="cylinder" pos="-0.1 -0.025 -0.14" euler="0 0.53 0" size="0.035 0.075" rgba="0 0 1 0" />
+
+                    <body name="knee_L_Link" pos="-0.15 -0.0205 -0.25981">
+                        <inertial pos="0.11913 0.01106 -0.20363" quat="0.687012 -0.159981 -0.201582 0.679548" mass="1.49" diaginertia="0.0177107 0.0171855 0.001015" />
+                        <joint name="knee_L_Joint" pos="0 0 0" axis="0 -1 0" limited="true" range="-0.872665 1.36136" />
+                        <geom class="visual" rgba="0.79216 0.81961 0.93333 1" mesh="knee_L_Link" contype="0" conaffinity="0" />
+                        <geom name="knee_L_collision" type="cylinder" pos="0.078 0 -0.12" euler="0 -0.55 0" size="0.015 0.13" rgba="0 0 1 0" />
+                        
+                        <geom name="knee_L_motor_collision" type="cylinder" pos="0.15 0.0149 -0.25981" quat="0.707107 0.707107 0 0" size="0.052 0.0281" rgba="1 0.423529 0.0392157 1" />
+
+                        <body name="wheel_L_Link" pos="0.15 0.0435 -0.25981">
+                            <inertial pos="3e-05 0.00807 -2e-05" quat="0.683013 0.183016 0.183017 0.683011" mass="1.08" diaginertia="0.00974272 0.00515568 0.00515344" />
+                            <joint name="wheel_L_Joint" pos="0 0 0" axis="0 1 0" limited="false" frictionloss="0.01" />
+                            <geom class="visual" rgba="0.26667 0.26667 0.26667 1" mesh="wheel_L_Link" contype="0" conaffinity="0" />
+                            <geom name="wheel_L_collision" pos="0.0 0.008 0.0" size="0.127 0.005" quat="0.707107 0.707107 0 0" type="cylinder" rgba="1 0.423529 0.0392157 1" />
+                        </body>
+                    </body>
+                </body>
+            </body>
+            <body name="abad_R_Link" pos="0.05556 -0.105 -0.096391">
+                <inertial pos="-0.06977 -0.04479 0.00057" quat="0.393019 0.394141 0.579772 0.595024" mass="1.469" diaginertia="0.00252289 0.00208104 0.00139163" />
+                <joint name="abad_R_Joint" pos="0 0 0" axis="1 0 0" limited="true" range="-1.39626 0.38397" />
+                <geom class="visual" rgba="0.79216 0.81961 0.93333 1" mesh="abad_R_Link" contype="0" conaffinity="0" />
+                <geom name="abad_R_collision" type="cylinder" pos="-0.08 0 0" euler="1.57 0 0" size="0.05 0.025" rgba="0 0 1 0" />
+
+                <body name="hip_R_Link" pos="-0.077 -0.0205 0">
+                    <inertial pos="-0.02869 0.0477 -0.03992" quat="0.426877 0.226903 0.192797 0.853885" mass="2.3" diaginertia="0.0233264 0.0230229 0.00277548" />
+                    <joint name="hip_R_Joint" pos="0 0 0" axis="0 -1 0" limited="true" range="-1.39626 1.01229" />
+                    <geom class="visual" rgba="1 1 1 1" mesh="hip_R_Link" contype="0" conaffinity="0" />
+                    <geom name="hip_R_collision" type="cylinder" pos="-0.10 0.025 -0.14" euler="0 0.53 0" size="0.035 0.075" rgba="0 0 1 0" />
+
+                    <body name="knee_R_Link" pos="-0.15 0.0205 -0.25981">
+                        <inertial pos="0.11913 -0.01106 -0.20363" quat="0.679548 -0.201582 -0.159981 0.687012" mass="1.49" diaginertia="0.0177107 0.0171855 0.001015" />
+                        <joint name="knee_R_Joint" pos="0 0 0" axis="0 1 0" limited="true" range="-1.36136 0.872665" />
+                        <geom class="visual" rgba="0.79216 0.81961 0.93333 1" mesh="knee_R_Link" contype="0" conaffinity="0" />
+                        <geom name="knee_R_collision" type="cylinder" pos="0.078 0 -0.12" euler="0 -0.55 0" size="0.015 0.13" rgba="0 0 1 0" />
+                        
+                        <geom name="knee_R_motor_collision" type="cylinder" pos="0.15 -0.0149 -0.25981" quat="0.707107 0.707107 0 0" size="0.052 0.0281" rgba="1 0.423529 0.0392157 1" />
+
+                        <body name="wheel_R_Link" pos="0.15 -0.0435 -0.25981">
+                            <inertial pos="3e-05 -0.00807 -2e-05" quat="0.683011 0.183017 0.183016 0.683013" mass="1.08" diaginertia="0.00974272 0.00515568 0.00515344" />
+                            <joint name="wheel_R_Joint" pos="0 0 0" axis="0 1 0" limited="false" frictionloss="0.01" />
+                            <geom class="visual" rgba="0.26667 0.26667 0.26667 1" mesh="wheel_R_Link" contype="0" conaffinity="0" />
+                            <geom name="wheel_R_collision" pos="0.0 -0.008 0.0" size="0.127 0.005" quat="0.707107 0.707107 0 0" type="cylinder" rgba="1 0.423529 0.0392157 1" />
+                        </body>
+                    </body>
+                </body>
+            </body>
+        </body>
+    <geom name="web_fly_approach" type="box" pos="-1.7000 10.0000 0.1000" size="1.7000 1.2000 0.1000" contype="1" conaffinity="3" friction="1.15 0.01 0.001" rgba="0.28 0.56 0.84 1" />
+<geom name="web_fly_land" type="box" pos="3.7500 10.0000 0.1000" size="2.0000 1.2000 0.1000" contype="1" conaffinity="3" friction="1.15 0.01 0.001" rgba="0.28 0.56 0.84 1" />
+<geom name="web_fly_ramp" type="box" pos="0.5837 10.0000 0.3463" quat="0.989109 0 -0.147184 0" size="0.6010 0.4300 0.0300" contype="1" conaffinity="3" friction="1.15 0.01 0.001" rgba="0.90 0.52 0.16 1" />
+<geom name="web_fly_rail_L" type="box" pos="0.5750 10.4900 0.2800" size="0.5750 0.0600 0.2800" contype="1" conaffinity="3" friction="0.8 0.01 0.001" rgba="0.52 0.56 0.62 1" />
+<geom name="web_fly_rail_R" type="box" pos="0.5750 9.5100 0.2800" size="0.5750 0.0600 0.2800" contype="1" conaffinity="3" friction="0.8 0.01 0.001" rgba="0.52 0.56 0.62 1" />
+<geom name="web_2step_s1" type="box" pos="0.5040 30.0000 0.0910" size="0.5040 1.3500 0.0910" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.28 0.56 0.82 1" />
+<geom name="web_2step_s2" type="box" pos="2.4080 30.0000 0.1820" size="1.4000 1.3500 0.1820" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.18 0.42 0.72 1" />
+<geom name="web_beam_bar" type="box" pos="0.1365 -10.0000 0.0980" size="0.1365 0.4700 0.0980" contype="1" conaffinity="3" friction="1.0 0.01 0.001" rgba="0.50 0.55 0.62 1" />
+<geom name="web_beam_curb_L" type="box" pos="0.1000 -9.6150 0.0635" size="1.8000 0.0800 0.0635" contype="1" conaffinity="3" friction="1.0 0.01 0.001" rgba="0.76 0.66 0.42 1" />
+<geom name="web_beam_curb_R" type="box" pos="0.1000 -10.3850 0.0635" size="1.8000 0.0800 0.0635" contype="1" conaffinity="3" friction="1.0 0.01 0.001" rgba="0.76 0.66 0.42 1" />
+<geom name="web_steep_ramp" type="box" pos="0.8892 -20.0000 0.3439" quat="0.980019 0 -0.198906 0" size="0.9529 1.1000 0.0300" contype="1" conaffinity="3" friction="1.2 0.01 0.001" rgba="0.88 0.46 0.24 1" />
+<geom name="web_steep_deck" type="box" pos="3.0050 -20.0000 0.3715" size="1.2500 1.1500 0.3715" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.72 0.36 0.20 1" />
+<geom name="web_stair_0" type="box" pos="0.0900 20.0000 0.0125" size="0.0900 1.1000 0.0125" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_1" type="box" pos="0.2700 20.0000 0.0250" size="0.0900 1.1000 0.0250" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_2" type="box" pos="0.4500 20.0000 0.0375" size="0.0900 1.1000 0.0375" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_3" type="box" pos="0.6300 20.0000 0.0500" size="0.0900 1.1000 0.0500" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_4" type="box" pos="0.8100 20.0000 0.0625" size="0.0900 1.1000 0.0625" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_5" type="box" pos="0.9900 20.0000 0.0750" size="0.0900 1.1000 0.0750" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_6" type="box" pos="1.1700 20.0000 0.0875" size="0.0900 1.1000 0.0875" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_7" type="box" pos="1.3500 20.0000 0.1000" size="0.0900 1.1000 0.1000" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_top" type="box" pos="2.6400 20.0000 0.1000" size="1.2000 1.1000 0.1000" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.78 0.55 0.26 1" /><light name="web_studio_key" pos="-4 -6 11" dir="0.32 0.48 -1" diffuse="0.60 0.60 0.58" specular="0.14 0.14 0.14" directional="true" castshadow="true" /><light name="web_studio_fill" pos="6 5 9" dir="-0.35 -0.30 -1" diffuse="0.18 0.20 0.24" specular="0.04 0.04 0.04" directional="true" castshadow="false" /></worldbody>
+
+    <actuator>
+        <general name="abad_L_Joint" joint="abad_L_Joint" gaintype="fixed" biastype="affine" gainprm="90 0 0" biasprm="0 -90 -3.5" ctrllimited="false" forcelimited="true" forcerange="-80 80" /><general name="hip_L_Joint" joint="hip_L_Joint" gaintype="fixed" biastype="affine" gainprm="90 0 0" biasprm="0 -90 -3.5" ctrllimited="false" forcelimited="true" forcerange="-80 80" /><general name="knee_L_Joint" joint="knee_L_Joint" gaintype="fixed" biastype="affine" gainprm="90 0 0" biasprm="0 -90 -3.5" ctrllimited="false" forcelimited="true" forcerange="-80 80" /><general name="wheel_L_Joint" joint="wheel_L_Joint" gaintype="fixed" biastype="affine" gainprm="0.9 0 0" biasprm="0 0 -0.9" ctrllimited="false" forcelimited="true" forcerange="-28 28" /><general name="abad_R_Joint" joint="abad_R_Joint" gaintype="fixed" biastype="affine" gainprm="90 0 0" biasprm="0 -90 -3.5" ctrllimited="false" forcelimited="true" forcerange="-80 80" /><general name="hip_R_Joint" joint="hip_R_Joint" gaintype="fixed" biastype="affine" gainprm="90 0 0" biasprm="0 -90 -3.5" ctrllimited="false" forcelimited="true" forcerange="-80 80" /><general name="knee_R_Joint" joint="knee_R_Joint" gaintype="fixed" biastype="affine" gainprm="90 0 0" biasprm="0 -90 -3.5" ctrllimited="false" forcelimited="true" forcerange="-80 80" /><general name="wheel_R_Joint" joint="wheel_R_Joint" gaintype="fixed" biastype="affine" gainprm="0.9 0 0" biasprm="0 0 -0.9" ctrllimited="false" forcelimited="true" forcerange="-28 28" /></actuator>
+
+    </mujoco>

@@ -1,0 +1,86 @@
+<mujoco model="tita">
+  <option timestep="0.002" integrator="implicitfast" solver="Newton" iterations="20" ls_iterations="20" cone="pyramidal" /><compiler angle="radian" />
+
+  <asset>
+    <mesh name="base_link" file="meshes/base_link.stl" />
+    <mesh name="left_leg_1" file="meshes/left_leg_1.stl" />
+    <mesh name="left_leg_2" file="meshes/left_leg_2.stl" />
+    <mesh name="left_leg_3" file="meshes/left_leg_3.stl" />
+    <mesh name="left_leg_4" file="meshes/left_leg_4.stl" />
+    <mesh name="right_leg_1" file="meshes/right_leg_1.stl" />
+    <mesh name="right_leg_2" file="meshes/right_leg_2.stl" />
+    <mesh name="right_leg_3" file="meshes/right_leg_3.stl" />
+    <mesh name="right_leg_4" file="meshes/right_leg_4.stl" />
+  <texture name="web_studio_sky" type="skybox" builtin="gradient" rgb1="0.80 0.86 0.93" rgb2="0.62 0.70 0.82" width="512" height="512" /><texture name="web_studio_grid_tex" type="2d" builtin="checker" rgb1="0.52 0.58 0.66" rgb2="0.42 0.48 0.56" mark="edge" markrgb="0.32 0.38 0.46" width="512" height="512" /><material name="web_studio_grid_mat" texture="web_studio_grid_tex" texuniform="true" texrepeat="1.0 1.0" reflectance="0.03" /></asset>
+
+  <worldbody>
+    <geom name="floor" type="plane" size="80 80 0.05" contype="1" conaffinity="3" friction="1.0 0.01 0.001" material="web_studio_grid_mat" /><body name="base_link" pos="0 0 0.4400"><freejoint name="root" /><geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.196078 0.196078 0.196078 1" mesh="base_link" />
+    <geom size="0.235 0.15 0.095" pos="0 0 0.017" type="box" rgba="0.196078 0.196078 0.196078 1" />
+    <geom size="0.0005 0.0005 0.0005" type="box" contype="0" conaffinity="0" group="1" density="0" rgba="0.8 0 0 1" />
+    <geom size="0.0005 0.0005 0.0005" type="box" rgba="0.8 0 0 1" />
+    <body name="left_leg_1" pos="0 0.0895 0" quat="0.499998 0.5 0.500002 0.5">
+      <inertial pos="0.0016025 5.0253e-05 0.000638" quat="0.999804 -0.0010502 -0.019755 -9.57202e-05" mass="2.064" diaginertia="0.00430758 0.0029982 0.00226711" />
+      <joint name="joint_left_leg_1" pos="0 0 0" axis="0 0 1" range="-0.785398 0.785398" actuatorfrcrange="-100 100" armature="0.015" damping="0.1" />
+      <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.196078 0.196078 0.196078 1" mesh="left_leg_1" />
+      <body name="left_leg_2" pos="0.1426 0 0" quat="0.499998 -0.5 0.500002 -0.5">
+        <inertial pos="0.021763 0.0019069 -0.027868" quat="-0.00931458 0.711777 0.0101084 0.702271" mass="3.0984" diaginertia="0.00883636 0.00648624 0.00297469" />
+        <joint name="joint_left_leg_2" pos="0 0 0" axis="0 0 1" range="-1.91986 3.49066" actuatorfrcrange="-100 100" armature="0.015" damping="0.1" />
+        <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.196078 0.196078 0.196078 1" mesh="left_leg_2" />
+        <body name="left_leg_3" pos="0.2 0 0">
+          <inertial pos="0.095348 0.011698 0.001838" quat="0.03753 0.692169 -0.047281 0.719207" mass="0.57244" diaginertia="0.00342536 0.00324384 0.000258551" />
+          <joint name="joint_left_leg_3" pos="0 0 0" axis="0 0 1" range="-2.67035 -0.698132" actuatorfrcrange="-100 100" armature="0.015" damping="0.1" />
+          <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.196078 0.196078 0.196078 1" mesh="left_leg_3" />
+          <geom size="0.1 0.035 0.025" pos="0.1 0.021 -0.002" quat="0.997856 0 0 -0.0654532" type="box" rgba="0.196078 0.196078 0.196078 1" />
+          <body name="left_leg_4" pos="0.2 0 0.0514">
+            <inertial pos="-2.267e-06 -1.6471e-06 -0.00095616" quat="0.457615 0.539031 -0.457649 0.539066" mass="1.5094" diaginertia="0.0069049 0.00354775 0.00350415" />
+            <joint name="joint_left_leg_4" pos="0 0 0" axis="0 0 1" actuatorfrcrange="-100 100" limited="false" armature="0.015" damping="0.1" />
+            <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.196078 0.196078 0.196078 1" mesh="left_leg_4" />
+            <geom size="0.0925 0.017" type="cylinder" rgba="0.196078 0.196078 0.196078 1" />
+          </body>
+        </body>
+      </body>
+    </body>
+    <body name="right_leg_1" pos="0 -0.0895 0" quat="0.499998 0.5 0.500002 0.5">
+      <inertial pos="-0.0016025 5.0253e-05 0.00063801" quat="0.999804 -0.00104426 0.019755 9.54715e-05" mass="2.064" diaginertia="0.00430758 0.0029982 0.00226711" />
+      <joint name="joint_right_leg_1" pos="0 0 0" axis="0 0 1" range="-0.785398 0.785398" actuatorfrcrange="-100 100" armature="0.015" damping="0.1" />
+      <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.196078 0.196078 0.196078 1" mesh="right_leg_1" />
+      <body name="right_leg_2" pos="-0.1426 0 0" quat="0.499998 -0.5 0.500002 -0.5">
+        <inertial pos="0.021763 0.0019065 0.027873" quat="-0.0101102 0.702272 0.00931581 0.711776" mass="3.0987" diaginertia="0.00883636 0.00648624 0.00297469" />
+        <joint name="joint_right_leg_2" pos="0 0 0" axis="0 0 1" range="-1.91986 3.49066" actuatorfrcrange="-100 100" armature="0.015" damping="0.1" />
+        <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.196078 0.196078 0.196078 1" mesh="right_leg_2" />
+        <body name="right_leg_3" pos="0.2 0 0">
+          <inertial pos="0.095348 0.011698 -0.001838" quat="0.047281 0.719207 -0.03753 0.692169" mass="0.57244" diaginertia="0.00342536 0.00324384 0.000258551" />
+          <joint name="joint_right_leg_3" pos="0 0 0" axis="0 0 1" range="-2.67035 -0.698132" actuatorfrcrange="-100 100" armature="0.015" damping="0.1" />
+          <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.196078 0.196078 0.196078 1" mesh="right_leg_3" />
+          <geom size="0.1 0.035 0.025" pos="0.1 0.021 -0.002" quat="0.997856 0 0 -0.0654532" type="box" rgba="0.196078 0.196078 0.196078 1" />
+          <body name="right_leg_4" pos="0.2 0 -0.0514">
+            <inertial pos="-2.3798e-06 -1.5854e-06 0.00095595" quat="0.457221 0.539429 -0.457186 0.539395" mass="1.5094" diaginertia="0.0069047 0.00354767 0.00350403" />
+            <joint name="joint_right_leg_4" pos="0 0 0" axis="0 0 1" actuatorfrcrange="-100 100" limited="false" armature="0.015" damping="0.1" />
+            <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.196078 0.196078 0.196078 1" mesh="right_leg_4" />
+            <geom size="0.0925 0.017" type="cylinder" rgba="0.196078 0.196078 0.196078 1" />
+          </body>
+        </body>
+      </body>
+    </body>
+  <inertial pos="0.020452 3.5457E-06 0.01871" mass="13.2" fullinertia="0.061855 0.036934 0.071232 -2.6029e-05 0.00081082 -1.7269e-05" /></body><geom name="web_fly_approach" type="box" pos="-1.6345 10.0000 0.0960" size="1.6345 1.2000 0.0960" contype="1" conaffinity="3" friction="1.15 0.01 0.001" rgba="0.28 0.56 0.84 1" />
+<geom name="web_fly_land" type="box" pos="3.5840 10.0000 0.0960" size="1.9230 1.2000 0.0960" contype="1" conaffinity="3" friction="1.15 0.01 0.001" rgba="0.28 0.56 0.84 1" />
+<geom name="web_fly_ramp" type="box" pos="0.5617 10.0000 0.3318" quat="0.989085 0 -0.147344 0" size="0.5781 0.4920 0.0300" contype="1" conaffinity="3" friction="1.15 0.01 0.001" rgba="0.90 0.52 0.16 1" />
+<geom name="web_fly_rail_L" type="box" pos="0.5530 10.5520 0.2695" size="0.5530 0.0600 0.2695" contype="1" conaffinity="3" friction="0.8 0.01 0.001" rgba="0.52 0.56 0.62 1" />
+<geom name="web_fly_rail_R" type="box" pos="0.5530 9.4480 0.2695" size="0.5530 0.0600 0.2695" contype="1" conaffinity="3" friction="0.8 0.01 0.001" rgba="0.52 0.56 0.62 1" />
+<geom name="web_2step_s1" type="box" pos="0.4500 30.0000 0.0910" size="0.4500 1.3500 0.0910" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.28 0.56 0.82 1" />
+<geom name="web_2step_s2" type="box" pos="2.3000 30.0000 0.1820" size="1.4000 1.3500 0.1820" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.18 0.42 0.72 1" />
+<geom name="web_beam_bar" type="box" pos="0.1365 -10.0000 0.0980" size="0.1365 0.6570 0.0980" contype="1" conaffinity="3" friction="1.0 0.01 0.001" rgba="0.50 0.55 0.62 1" />
+<geom name="web_beam_curb_L" type="box" pos="0.1000 -9.4280 0.0635" size="1.8000 0.0800 0.0635" contype="1" conaffinity="3" friction="1.0 0.01 0.001" rgba="0.76 0.66 0.42 1" />
+<geom name="web_beam_curb_R" type="box" pos="0.1000 -10.5720 0.0635" size="1.8000 0.0800 0.0635" contype="1" conaffinity="3" friction="1.0 0.01 0.001" rgba="0.76 0.66 0.42 1" />
+<geom name="web_steep_ramp" type="box" pos="0.8052 -20.0000 0.3079" quat="0.980065 0 -0.198676 0" size="0.8615 1.1000 0.0300" contype="1" conaffinity="3" friction="1.2 0.01 0.001" rgba="0.88 0.46 0.24 1" />
+<geom name="web_steep_deck" type="box" pos="2.8370 -20.0000 0.3355" size="1.2500 1.1500 0.3355" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.72 0.36 0.20 1" />
+<geom name="web_stair_0" type="box" pos="0.0900 20.0000 0.0125" size="0.0900 1.1000 0.0125" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_1" type="box" pos="0.2700 20.0000 0.0250" size="0.0900 1.1000 0.0250" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_2" type="box" pos="0.4500 20.0000 0.0375" size="0.0900 1.1000 0.0375" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_3" type="box" pos="0.6300 20.0000 0.0500" size="0.0900 1.1000 0.0500" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_4" type="box" pos="0.8100 20.0000 0.0625" size="0.0900 1.1000 0.0625" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_5" type="box" pos="0.9900 20.0000 0.0750" size="0.0900 1.1000 0.0750" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_6" type="box" pos="1.1700 20.0000 0.0875" size="0.0900 1.1000 0.0875" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_7" type="box" pos="1.3500 20.0000 0.1000" size="0.0900 1.1000 0.1000" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.86 0.64 0.32 1" />
+<geom name="web_stair_top" type="box" pos="2.6400 20.0000 0.1000" size="1.2000 1.1000 0.1000" contype="1" conaffinity="3" friction="1.1 0.01 0.001" rgba="0.78 0.55 0.26 1" /><light name="web_studio_key" pos="-4 -6 11" dir="0.32 0.48 -1" diffuse="0.60 0.60 0.58" specular="0.14 0.14 0.14" directional="true" castshadow="true" /><light name="web_studio_fill" pos="6 5 9" dir="-0.35 -0.30 -1" diffuse="0.18 0.20 0.24" specular="0.04 0.04 0.04" directional="true" castshadow="false" /></worldbody>
+<actuator><general name="joint_left_leg_1_act" joint="joint_left_leg_1" gaintype="fixed" biastype="affine" gainprm="105 0 0" biasprm="0 -105 -4" ctrllimited="false" forcelimited="true" forcerange="-85 85" /><general name="joint_left_leg_2_act" joint="joint_left_leg_2" gaintype="fixed" biastype="affine" gainprm="105 0 0" biasprm="0 -105 -4" ctrllimited="false" forcelimited="true" forcerange="-85 85" /><general name="joint_left_leg_3_act" joint="joint_left_leg_3" gaintype="fixed" biastype="affine" gainprm="105 0 0" biasprm="0 -105 -4" ctrllimited="false" forcelimited="true" forcerange="-85 85" /><general name="joint_left_leg_4_act" joint="joint_left_leg_4" gaintype="fixed" biastype="affine" gainprm="0.75 0 0" biasprm="0 0 -0.75" ctrllimited="false" forcelimited="true" forcerange="-22 22" /><general name="joint_right_leg_1_act" joint="joint_right_leg_1" gaintype="fixed" biastype="affine" gainprm="105 0 0" biasprm="0 -105 -4" ctrllimited="false" forcelimited="true" forcerange="-85 85" /><general name="joint_right_leg_2_act" joint="joint_right_leg_2" gaintype="fixed" biastype="affine" gainprm="105 0 0" biasprm="0 -105 -4" ctrllimited="false" forcelimited="true" forcerange="-85 85" /><general name="joint_right_leg_3_act" joint="joint_right_leg_3" gaintype="fixed" biastype="affine" gainprm="105 0 0" biasprm="0 -105 -4" ctrllimited="false" forcelimited="true" forcerange="-85 85" /><general name="joint_right_leg_4_act" joint="joint_right_leg_4" gaintype="fixed" biastype="affine" gainprm="0.75 0 0" biasprm="0 0 -0.75" ctrllimited="false" forcelimited="true" forcerange="-22 22" /></actuator><visual><global offwidth="1920" offheight="1080" /><quality offsamples="4" shadowsize="4096" /><headlight diffuse="0.26 0.26 0.28" ambient="0.20 0.21 0.23" specular="0.08 0.08 0.08" /></visual></mujoco>

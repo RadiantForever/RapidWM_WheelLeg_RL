@@ -1,0 +1,212 @@
+{
+  "robot_id": "limx_tron2_wf",
+  "obs_dim": 34,
+  "hist": 8,
+  "goal_frames": 5,
+  "cmd_dim": 5,
+  "act_dim": 10,
+  "n_leg": 8,
+  "n_wheel": 2,
+  "n_spring": 0,
+  "control_dt": 0.02,
+  "physics_dt": 0.002,
+  "decimation": 10,
+  "root_body": "base_Link",
+  "wheel_radius": 0.1,
+  "z_stand": 0.6432523727416992,
+  "q_stand": [
+    0.4226992726325989,
+    -0.06015868857502937,
+    -0.047023747116327286,
+    -1.136846661567688,
+    0.0,
+    0.4227440655231476,
+    0.06007114052772522,
+    0.04695010930299759,
+    -1.1368600130081177,
+    0.0
+  ],
+  "q_default_leg": [
+    0.4226992726325989,
+    -0.06015868857502937,
+    -0.047023747116327286,
+    -1.136846661567688,
+    0.4227440655231476,
+    0.06007114052772522,
+    0.04695010930299759,
+    -1.1368600130081177
+  ],
+  "qpos_adr": [
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+  ],
+  "qvel_adr": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "act_leg_idx": [
+    0,
+    1,
+    2,
+    3,
+    5,
+    6,
+    7,
+    8
+  ],
+  "act_wheel_idx": [
+    4,
+    9
+  ],
+  "spring_idx": [],
+  "leg_act_ids": [
+    0,
+    1,
+    2,
+    3,
+    5,
+    6,
+    7,
+    8
+  ],
+  "wheel_act_ids": [
+    4,
+    9
+  ],
+  "spring_act_ids": [],
+  "wheel_body_ids": [
+    6,
+    11
+  ],
+  "leg_act": {
+    "kp": 100.0,
+    "kd": 4.0,
+    "tau_max": 100.0,
+    "vel_max": 18.0,
+    "action_scale": 0.5,
+    "pmsm_clip": true,
+    "motor_knee": 0.7
+  },
+  "wheel_act": {
+    "kv": 1.0,
+    "tau_max": 22.0,
+    "vel_max": 30.0,
+    "action_scale": 22.0,
+    "pmsm_clip": true,
+    "motor_knee": 0.7
+  },
+  "spring": {
+    "kind": "none",
+    "offset": 0.06076,
+    "force_down": 400.0,
+    "force_up": 600.0,
+    "length": 0.07
+  },
+  "commands": {
+    "vx_range": [
+      -2.5,
+      2.5
+    ],
+    "wz_range": [
+      -6.5,
+      6.5
+    ],
+    "height_range": [
+      0.56,
+      0.73
+    ],
+    "action_clip": 2.0,
+    "wheel_sincos": false
+  },
+  "jump": {
+    "h_crouch": 0.5345000000000001,
+    "h_land": 0.5770000000000001,
+    "peak_range": [
+      0.8659999999999999,
+      1.0699999999999998
+    ]
+  },
+  "meshes": [
+    "meshes/base_Link.stl",
+    "meshes/proximal_pitch_L_Link.stl",
+    "meshes/proximal_roll_L_Link.stl",
+    "meshes/proximal_yaw_L_Link.stl",
+    "meshes/knee_L_Link.stl",
+    "meshes/wheel_L_Link.stl",
+    "meshes/proximal_pitch_R_Link.stl",
+    "meshes/proximal_roll_R_Link.stl",
+    "meshes/proximal_yaw_R_Link.stl",
+    "meshes/knee_R_Link.stl",
+    "meshes/wheel_R_Link.stl"
+  ],
+  "weights": {
+    "fast": "policy_fast.onnx"
+  },
+  "skill_spawns": {
+    "flat": {
+      "x": 0.0,
+      "y": 0.0,
+      "z_add": 0.0
+    },
+    "fly": {
+      "x": -2.31,
+      "y": 10.0,
+      "z_add": 0.192,
+      "vx_frac": 0.92,
+      "x_reset": 5.01
+    },
+    "stairs": {
+      "x": -0.85,
+      "y": 20.0,
+      "z_add": 0.0,
+      "x_reset": 3.44,
+      "vx_frac": 0.4,
+      "h_add": 0.0
+    },
+    "step2": {
+      "x": -1.25,
+      "y": 30.0,
+      "z_add": 0.0,
+      "vx_frac": 0.62,
+      "jump_x": [
+        -0.65,
+        0.35
+      ],
+      "x_reset": 3.3
+    },
+    "gap": {
+      "x": -2.5,
+      "y": -10.0,
+      "z_add": 0.0,
+      "vx_frac": 1.0,
+      "jump_x": [
+        -0.97
+      ],
+      "x_reset": 2.4,
+      "h_add": -0.04
+    },
+    "ramp": {
+      "x": -0.95,
+      "y": -20.0,
+      "z_add": 0.0,
+      "x_reset": 3.96,
+      "vx_frac": 0.68
+    }
+  }
+}
