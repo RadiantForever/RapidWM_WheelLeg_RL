@@ -68,7 +68,7 @@ class WheelLegBrowserRuntime {
         const isMobile = (window.innerWidth || 1200) <= 900;
         const pgEl = document.getElementById("playground");
         if (isMobile && pgEl && "IntersectionObserver" in window && pgEl.getBoundingClientRect().top > window.innerHeight + 600) {
-          this.onEngineStatus("loading", "滑至此处自动启动 MuJoCo 3D 真物理引擎...");
+          this.onEngineStatus("loading", { key: "st_scroll_wait", args: [] });
           const io = new IntersectionObserver((entries) => {
             if (entries.some((e) => e.isIntersecting)) {
               io.disconnect();
@@ -304,7 +304,9 @@ class WheelLegBrowserRuntime {
    * 并启动 50Hz 官方 MuJoCo WASM + ONNX Runtime Web 3D 实时物理仿真。
    */
   async tryActivateLiveWasm() {
-    if (!this.robot) return { ok: false, reason: "未选中机型" };
+    const _t = (k, ...a) => (window.RAPIDWM_I18N ? window.RAPIDWM_I18N.t(k, ...a) : k);
+    const _pick = (o, f) => (window.RAPIDWM_I18N ? window.RAPIDWM_I18N.pick(o, f) : o?.[f]);
+    if (!this.robot) return { ok: false, reason: _t("st_no_robot") };
     const base = `models/${this.robot.id}`;
     try {
       if (!this.liveCtrl && this.sim3dCanvas && window.MuJoCoLiveController) {
@@ -314,10 +316,10 @@ class WheelLegBrowserRuntime {
       }
       if (!this.liveCtrl) {
         this._showCanvasMode("preview");
-        return { ok: false, reason: "3D 模块仍在初始化，暂以 2D 画布预览" };
+        return { ok: false, reason: _t("st_3d_init") };
       }
       const loaded = await this.liveCtrl.loadRobot(this.robot, base, this.weightTier);
-      if (!loaded) return { ok: false, reason: "已切换至更新机型" };
+      if (!loaded) return { ok: false, reason: _t("st_switched") };
       const zCm = this.liveCtrl?.meta?.z_stand ? (this.liveCtrl.meta.z_stand * 100.0) : this.robot.zStandCm;
       this.mode = "wasm_live";
       this.cmd.vx = 0.0;
@@ -351,14 +353,14 @@ class WheelLegBrowserRuntime {
           targetH: zCm,
         });
       }
-      return { ok: true, reason: `MuJoCo WASM + ONNX 实时运行（${this.robot.shortName} · ${this.robot.trainTime} · 50Hz）` };
+      return { ok: true, reason: _t("st_live", _pick(this.robot, "shortName"), _pick(this.robot, "trainTime")) };
     } catch (err) {
       console.warn("[wasm_runtime] 3D WASM fallback to 2D preview:", err);
       this.mode = "preview";
       this._showCanvasMode("preview");
-      const msg = `3D 真物理回退至 2D 预览（${err?.message || "请检查网络/WebGL"}）`;
-      this.onEngineStatus("fallback", msg);
-      return { ok: false, reason: msg };
+      const errDetail = err?.message || "";
+      this.onEngineStatus("fallback", { key: "st_fallback", args: [errDetail] });
+      return { ok: false, reason: _t("st_fallback", errDetail) };
     }
   }
 
@@ -734,7 +736,8 @@ class WheelLegBrowserRuntime {
       ctx.setLineDash([]);
       ctx.fillStyle = "#0071e3";
       ctx.font = "700 13px sans-serif";
-      ctx.fillText(`腾空 +${(s.hCm - r.zStandCm).toFixed(1)} 厘米`, cx + 132, (groundY + cy + 66) * 0.5);
+      const airText = window.RAPIDWM_I18N ? window.RAPIDWM_I18N.t("st_2d_air", (s.hCm - r.zStandCm).toFixed(1)) : `腾空 +${(s.hCm - r.zStandCm).toFixed(1)} 厘米`;
+      ctx.fillText(airText, cx + 132, (groundY + cy + 66) * 0.5);
       ctx.restore();
     }
 
@@ -771,7 +774,8 @@ class WheelLegBrowserRuntime {
     // 底部架构提示浮条（动态测量文字宽度，彻底杜绝溢出）
     ctx.save();
     ctx.font = "600 12px sans-serif";
-    const statusMsg = `当前：${r.name} · 2D 回退预览（点击「重载 3D 引擎」恢复 MuJoCo WASM 实时物理）`;
+    const rName = window.RAPIDWM_I18N ? window.RAPIDWM_I18N.pick(r, "name") : r.name;
+    const statusMsg = window.RAPIDWM_I18N ? window.RAPIDWM_I18N.t("st_2d_banner", rName) : `当前：${r.name} · 2D 回退预览（点击「重载 3D 引擎」恢复 MuJoCo WASM 实时物理）`;
     const pillW = Math.min(W - 32, ctx.measureText(statusMsg).width + 26);
     ctx.fillStyle = "rgba(15, 23, 42, 0.76)";
     this._roundRect(ctx, 16, H - 40, pillW, 28, 14);
@@ -828,6 +832,7 @@ class WheelLegBrowserRuntime {
   }
 
   _renderProceduralTerrainOverlay(ctx, W, groundY) {
+    const _t = (k) => (window.RAPIDWM_I18N ? window.RAPIDWM_I18N.t(k) : k);
     ctx.save();
     if (this.skill === "fly") {
       // 17° 飞坡 + 60cm 凹坑 + 对面高台
@@ -844,7 +849,7 @@ class WheelLegBrowserRuntime {
       ctx.fillRect(W * 0.60, groundY - 20, W * 0.22, 34);
       ctx.fillStyle = "#334155";
       ctx.font = "600 12px sans-serif";
-      ctx.fillText("17° 飞坡 → 60 cm 凹坑 → 对面高台（纯程序化盒体）", W * 0.22, groundY + 46);
+      ctx.fillText(_t("st_2d_fly"), W * 0.22, groundY + 46);
     } else if (this.skill === "stairs") {
       ctx.fillStyle = "rgba(22, 163, 74, 0.22)";
       for (let i = 0; i < 6; i++) {
@@ -852,7 +857,7 @@ class WheelLegBrowserRuntime {
       }
       ctx.fillStyle = "#334155";
       ctx.font = "600 12px sans-serif";
-      ctx.fillText("连续缓阶梯滚动通行（纯程序化阶梯，不加载大地图）", W * 0.28, groundY + 46);
+      ctx.fillText(_t("st_2d_stairs"), W * 0.28, groundY + 46);
     } else if (this.skill === "step2") {
       // 两级等高台阶（20 cm + 20 cm，80 cm 踏面）
       ctx.fillStyle = "rgba(2, 132, 199, 0.24)";
@@ -861,7 +866,7 @@ class WheelLegBrowserRuntime {
       ctx.fillRect(W * 0.28 + 180, groundY - 58, 220, 72);
       ctx.fillStyle = "#1e3a8a";
       ctx.font = "700 12px sans-serif";
-      ctx.fillText("两级等高台阶：一级 +20 cm（踏面 80 cm）→ 二级 +20 cm（高 40 cm）", W * 0.20, groundY + 46);
+      ctx.fillText(_t("st_2d_step2"), W * 0.20, groundY + 46);
     } else if (this.skill === "gap") {
       // 16 cm 护沿通道 + 中间 27 cm 高 × 35 cm 宽横板
       ctx.fillStyle = "rgba(180, 155, 110, 0.26)";
@@ -873,7 +878,7 @@ class WheelLegBrowserRuntime {
       ctx.strokeRect(W * 0.45, groundY - 46, 92, 60);
       ctx.fillStyle = "#0f172a";
       ctx.font = "700 12px sans-serif";
-      ctx.fillText("跳横板：两侧 16 cm 护沿 + 中间 27 cm 高 × 35 cm 宽横板", W * 0.24, groundY + 46);
+      ctx.fillText(_t("st_2d_gap"), W * 0.24, groundY + 46);
     }
     ctx.restore();
   }

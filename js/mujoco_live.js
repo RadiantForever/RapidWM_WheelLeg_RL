@@ -113,10 +113,10 @@ function getOrt() {
           window.ort.env.wasm.simd = true;
           resolve(window.ort);
         } else {
-          reject(new Error("onnxruntime-web 加载失败"));
+          reject(new Error(window.RAPIDWM_I18N?.t("err_ort_load") || "onnxruntime-web 加载失败"));
         }
       };
-      sc.onerror = () => reject(new Error("onnxruntime-web CDN 不可达"));
+      sc.onerror = () => reject(new Error(window.RAPIDWM_I18N?.t("err_ort_cdn") || "onnxruntime-web CDN 不可达"));
       document.head.appendChild(sc);
     });
   }
@@ -331,7 +331,7 @@ export class MuJoCoLiveController {
     this.robot = robot;
     this.basePath = basePath;
     this.sessionsByTier = {};
-    this.onStatus("loading", `正在装载 ${robot.shortName} 的 MuJoCo WASM 与 ONNX 策略...`);
+    this.onStatus("loading", { key: "st_loading_policy", args: [{ __robotField: "shortName" }] });
 
     const [mujoco, ort, metaRes] = await Promise.all([
       getMujoco(),
@@ -339,7 +339,7 @@ export class MuJoCoLiveController {
       fetch(`${basePath}/meta.json`, { cache: "no-store" }),
     ]);
     if (tok !== this.loadToken) return false;
-    if (!metaRes.ok) throw new Error(`未找到 ${basePath}/meta.json`);
+    if (!metaRes.ok) throw new Error(window.RAPIDWM_I18N?.t("err_meta", basePath) || `未找到 ${basePath}/meta.json`);
     const meta = await metaRes.json();
     this.mujoco = mujoco;
     this.ort = ort;
@@ -357,12 +357,12 @@ export class MuJoCoLiveController {
     const [xmlRes, onnxBuf, ...meshBufs] = await Promise.all([
       fetch(`${basePath}/model.xml`, { cache: "no-store" }),
       fetch(`${basePath}/${onnxFile}`, { cache: "no-store" }).then((r) => {
-        if (!r.ok) throw new Error(`缺失权重 ${onnxFile}`);
+        if (!r.ok) throw new Error(window.RAPIDWM_I18N?.t("err_weight", onnxFile) || `缺失权重 ${onnxFile}`);
         return r.arrayBuffer();
       }),
       ...meta.meshes.map(async (rel) => {
         const r = await fetch(`${basePath}/${rel}`, { cache: "no-store" });
-        if (!r.ok) throw new Error(`缺失网格 ${rel}`);
+        if (!r.ok) throw new Error(window.RAPIDWM_I18N?.t("err_mesh", rel) || `缺失网格 ${rel}`);
         return [rel, new Uint8Array(await r.arrayBuffer())];
       }),
     ]);
@@ -392,7 +392,7 @@ export class MuJoCoLiveController {
     this.camDist = Math.max(0.85, Math.min(3.2, meta.z_stand * 4.4));
     this.reset(this.activeSpawn);
     this.ready = true;
-    this.onStatus("live", `MuJoCo WASM + ONNX 实时运行（${robot.shortName} · ${robot.trainTime} · 50Hz）`);
+    this.onStatus("live", { key: "st_live", args: [{ __robotField: "shortName" }, { __robotField: "trainTime" }] });
     return true;
   }
 
@@ -401,10 +401,10 @@ export class MuJoCoLiveController {
     const weights = this.meta.weights || {};
     if (!weights[tier]) return false;
     if (this.weightTier === tier && this.sessionsByTier[tier]) return true;
-    this.onStatus("loading", `正在切换 ${this.robot.shortName} 权重...`);
+    this.onStatus("loading", { key: "st_switching_weight", args: [{ __robotField: "shortName" }] });
     if (!this.sessionsByTier[tier]) {
       const r = await fetch(`${this.basePath}/${weights[tier]}`, { cache: "no-store" });
-      if (!r.ok) throw new Error(`缺失权重 ${weights[tier]}`);
+      if (!r.ok) throw new Error(window.RAPIDWM_I18N?.t("err_weight", weights[tier]) || `缺失权重 ${weights[tier]}`);
       this.sessionsByTier[tier] = await this.ort.InferenceSession.create(
         new Uint8Array(await r.arrayBuffer()),
         { executionProviders: ["wasm"] }
@@ -413,7 +413,7 @@ export class MuJoCoLiveController {
     this.session = this.sessionsByTier[tier];
     this.weightTier = tier;
     this.reset(this.activeSpawn);
-    this.onStatus("live", `MuJoCo WASM + ONNX 实时运行（${this.robot.shortName} · ${this.robot.trainTime} · 50Hz）`);
+    this.onStatus("live", { key: "st_live", args: [{ __robotField: "shortName" }, { __robotField: "trainTime" }] });
     return true;
   }
 

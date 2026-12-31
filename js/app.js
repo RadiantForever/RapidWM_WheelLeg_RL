@@ -1,7 +1,10 @@
-// 全中文项目主页主控脚本：导航栏联动、滚动动效、9 机型切换、9 大能力解锁时间线与开源来源表
+// 中英双语项目主页主控脚本：导航栏联动、滚动动效、9 机型切换、9 大能力解锁时间线、曲线与开源来源表
 
 (function () {
   const DATA = window.WHEELLEG_DATA;
+  const I18N = window.RAPIDWM_I18N;
+  const t = (...args) => I18N.t(...args);
+  const pick = (obj, field) => I18N.pick(obj, field);
   const $ = (id) => document.getElementById(id);
 
   // 1. 悬浮导航栏自动隐藏 + 滚动高亮
@@ -46,28 +49,58 @@
   const robotDemoVideo = $("robotDemoVideo");
   const btnToggleVideo = $("btnToggleVideo");
   let showingRobotVideo = false;
+  let lastStatusState = { st: "loading", key: "st_init", args: [], rawMsg: null };
 
-  const setEngineStatus = (st, msg) => {
+  const resolveStatusArgs = (args = []) =>
+    args.map((a) => (a && typeof a === "object" && a.__robotField ? pick(activeRobot, a.__robotField) : a));
+
+  const setEngineStatus = (st, msgOrPayload) => {
     $("engineStatusPill").className = `hud-pill ${st === "live" ? "status-ready" : "status-slot"}`;
-    $("engineStatusText").textContent = msg;
+    if (msgOrPayload && typeof msgOrPayload === "object" && msgOrPayload.key) {
+      lastStatusState = { st, key: msgOrPayload.key, args: msgOrPayload.args || [], rawMsg: null };
+      $("engineStatusText").textContent = t(msgOrPayload.key, ...resolveStatusArgs(lastStatusState.args));
+    } else {
+      lastStatusState = { st, key: null, args: [], rawMsg: String(msgOrPayload || "") };
+      $("engineStatusText").textContent = lastStatusState.rawMsg;
+    }
   };
+
+  function refreshEngineStatusText() {
+    if (lastStatusState.key) {
+      $("engineStatusText").textContent = t(lastStatusState.key, ...resolveStatusArgs(lastStatusState.args));
+    } else if (runtime.mode === "wasm_live" && activeRobot) {
+      $("engineStatusText").textContent = t("st_live", pick(activeRobot, "shortName"), pick(activeRobot, "trainTime"));
+    }
+  }
+
+  let latestMeta = null;
+  let latestTel = { t: 0, peakHCm: 0, vx: 0, hCm: 29.5, targetVx: 0, targetWz: 0, targetH: 29.5 };
+
+  function renderTelemetryLabels(tel) {
+    $("simClock").textContent = `${tel.t.toFixed(2)} ${t("unit_sec")}`;
+    $("telPeak").textContent = `${t("peak_prefix")} ${tel.peakHCm.toFixed(1)} ${t("unit_cm")}`;
+    $("roVx").textContent = `${tel.vx >= 0 ? "+" : ""}${tel.vx.toFixed(2)} ${t("unit_ms")}`;
+    $("roHeight").textContent = `${tel.hCm.toFixed(1)} ${t("unit_cm")}`;
+    if (runtime.skill !== "manual" || runtime._kbDriving) {
+      slVx.value = tel.targetVx.toFixed(2);
+      slWz.value = tel.targetWz.toFixed(1);
+      slH.value = tel.targetH.toFixed(1);
+      valVx.textContent = `${tel.targetVx >= 0 ? "+" : ""}${tel.targetVx.toFixed(2)} ${t("unit_ms")}`;
+      valWz.textContent = `${tel.targetWz >= 0 ? "+" : ""}${tel.targetWz.toFixed(1)} ${t("unit_rads")}`;
+      valH.textContent = `${tel.targetH.toFixed(1)} ${t("unit_cm")}`;
+    } else {
+      valVx.textContent = `${parseFloat(slVx.value) >= 0 ? "+" : ""}${parseFloat(slVx.value).toFixed(2)} ${t("unit_ms")}`;
+      valWz.textContent = `${parseFloat(slWz.value) >= 0 ? "+" : ""}${parseFloat(slWz.value).toFixed(1)} ${t("unit_rads")}`;
+      valH.textContent = `${parseFloat(slH.value).toFixed(1)} ${t("unit_cm")}`;
+    }
+  }
 
   const runtime = new window.WheelLegBrowserRuntime(
     sim2dCanvas,
     $("telCanvas"),
     (tel) => {
-      $("simClock").textContent = `${tel.t.toFixed(2)} 秒`;
-      $("telPeak").textContent = `峰值 ${tel.peakHCm.toFixed(1)} 厘米`;
-      $("roVx").textContent = `${tel.vx >= 0 ? "+" : ""}${tel.vx.toFixed(2)} 米/秒`;
-      $("roHeight").textContent = `${tel.hCm.toFixed(1)} 厘米`;
-      if (runtime.skill !== "manual" || runtime._kbDriving) {
-        slVx.value = tel.targetVx.toFixed(2);
-        slWz.value = tel.targetWz.toFixed(1);
-        slH.value = tel.targetH.toFixed(1);
-        valVx.textContent = `${tel.targetVx >= 0 ? "+" : ""}${tel.targetVx.toFixed(2)} 米/秒`;
-        valWz.textContent = `${tel.targetWz >= 0 ? "+" : ""}${tel.targetWz.toFixed(1)} 弧度/秒`;
-        valH.textContent = `${tel.targetH.toFixed(1)} 厘米`;
-      }
+      latestTel = tel;
+      renderTelemetryLabels(tel);
     },
     sim3dCanvas,
     setEngineStatus
@@ -84,7 +117,7 @@
         robotDemoVideo.load();
         robotDemoVideo.play().catch(() => {});
       }
-      btnToggleVideo.textContent = "切回 3D 真物理";
+      btnToggleVideo.textContent = t("btn_toggle_video_to_3d");
     } else {
       robotDemoVideo.pause();
       robotDemoVideo.style.display = "none";
@@ -96,7 +129,7 @@
         sim3dCanvas.style.display = "none";
         sim2dCanvas.style.display = "block";
       }
-      btnToggleVideo.textContent = "切换仿真视频";
+      btnToggleVideo.textContent = t("btn_toggle_video_to_video");
     }
   }
 
@@ -105,17 +138,18 @@
 
   function updateSkillLabels(robot, meta = null) {
     const p = runtime.getSkillParams(robot, meta);
+    const isScut = robot.id === "wheelbipe_v14_2";
     const skLabels = {
-      jump: "原地跳跃",
-      sprint: `前进与助跑跳（${p.sprintVx.toFixed(2)} m/s）`,
-      fly: `飞坡跨坑（${robot.id === "wheelbipe_v14_2" ? "17° / 60 cm" : `${p.flyVx.toFixed(2)} m/s`}）`,
-      ramp: `24° 陡坡直上（${p.rampVx.toFixed(2)} m/s）`,
-      stairs: robot.id === "wheelbipe_v14_2" ? "连续上台阶（2.5 cm × 8）" : "连续上台阶（8 级缓阶梯）",
-      step2: robot.id === "wheelbipe_v14_2" ? "跳两级台阶（20+20 cm · 间隔 80 cm）" : "跳两级台阶（双级连续跳）",
-      gap: robot.id === "wheelbipe_v14_2" ? "跳横板（27×35 cm）" : "跳横板",
-      spin: `倒车与小陀螺（±${p.spinWz.toFixed(1)} rad/s）`,
-      height: `连续变腿（${p.hMinCm.toFixed(0)}–${p.hMaxCm.toFixed(0)} cm）`,
-      manual: "手动键盘遥控",
+      jump: t("sk_jump"),
+      sprint: t("sk_sprint", p.sprintVx.toFixed(2)),
+      fly: t("sk_fly", isScut, p.flyVx.toFixed(2)),
+      ramp: t("sk_ramp", p.rampVx.toFixed(2)),
+      stairs: t("sk_stairs", isScut),
+      step2: t("sk_step2", isScut),
+      gap: t("sk_gap", isScut),
+      spin: t("sk_spin", p.spinWz.toFixed(1)),
+      height: t("sk_height", p.hMinCm.toFixed(0), p.hMaxCm.toFixed(0)),
+      manual: t("sk_manual"),
     };
     $("skillTabs").querySelectorAll("button[data-skill]").forEach((b) => {
       if (skLabels[b.dataset.skill]) b.textContent = skLabels[b.dataset.skill];
@@ -124,12 +158,51 @@
 
   runtime.onMetaLoaded = (robot, meta) => {
     if (robot && activeRobot && robot.id === activeRobot.id) {
+      latestMeta = meta;
       updateSkillLabels(robot, meta);
     }
   };
 
+  function renderRobotMetaAndReadouts(robot) {
+    const rawStatus = String(pick(robot, "status") || "");
+    const statusForSim = rawStatus
+      .replace(/\s*·\s*离地\s*[\d.]+\s*cm/g, "")
+      .replace(/\s*·\s*[\d.]+\s*cm\s*Clr/g, "");
+    $("robotMetaChips").innerHTML = `
+      <span class="chip">${pick(robot, "trainTime")}</span>
+      <span class="chip muted">${pick(robot, "dof")}</span>
+      <span class="chip ${robot.ready ? "good" : "amber"}">${statusForSim}</span>
+    `;
+    $("roTime").textContent = pick(robot, "trainTime");
+    $("roTimeSub").textContent = t("ro_time_sub");
+    $("roSpec").textContent = `${robot.massKg} ${t("unit_kg")}`;
+    $("roSpecSub").textContent = pick(robot, "topology");
+    $("roVxSub").textContent = t("ro_vx_sub", robot.vxMax.toFixed(1), robot.wzMax.toFixed(1));
+    $("roHeightSub").textContent = t("ro_h_sub", robot.zStandCm.toFixed(1), robot.hMinCm.toFixed(0), robot.hMaxCm.toFixed(0));
+    $("modelDropPath").textContent = `models/${robot.id}/ (model.xml · policy_fast.onnx · meta.json)`;
+    updateSkillLabels(robot, latestMeta);
+  }
+
+  function renderRobotGrid() {
+    robotGrid.innerHTML = "";
+    DATA.robots.forEach((r) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `robot-card ${activeRobot && activeRobot.id === r.id ? "active" : ""}`;
+      btn.dataset.rid = r.id;
+      btn.innerHTML = `
+        <div class="robot-thumb"><img src="${r.thumb}" alt="${pick(r, "name")}" loading="lazy" /></div>
+        <div class="robot-name">${pick(r, "shortName")}</div>
+        <div class="robot-sub num">${pick(r, "trainTime")}</div>
+      `;
+      btn.addEventListener("click", () => selectRobot(r));
+      robotGrid.appendChild(btn);
+    });
+  }
+
   function selectRobot(robot) {
     activeRobot = robot;
+    latestMeta = null;
     robotGrid.querySelectorAll(".robot-card").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.rid === robot.id);
     });
@@ -141,23 +214,8 @@
     slH.max = robot.hMaxCm.toFixed(1);
     slH.value = robot.zStandCm.toFixed(1);
 
-    const statusForSim = String(robot.status || "").replace(/\s*·\s*离地\s*[\d.]+\s*cm/g, "");
-    $("robotMetaChips").innerHTML = `
-      <span class="chip">${robot.trainTime}</span>
-      <span class="chip muted">${robot.dof}</span>
-      <span class="chip ${robot.ready ? "good" : "amber"}">${statusForSim}</span>
-    `;
-    $("roTime").textContent = robot.trainTime;
-    $("roTimeSub").textContent = "单卡 RTX 4090 世界模型";
-    $("roSpec").textContent = `${robot.massKg} 千克`;
-    $("roSpecSub").textContent = robot.topology;
-    $("roVxSub").textContent = `速度包线 ±${robot.vxMax.toFixed(1)} 米/秒 · 自转 ±${robot.wzMax.toFixed(1)} 弧度/秒`;
-    $("roHeightSub").textContent = `站立 ${robot.zStandCm.toFixed(1)} 厘米 · 腿高范围 ${robot.hMinCm.toFixed(0)}–${robot.hMaxCm.toFixed(0)} 厘米`;
-    $("modelDropPath").textContent = `models/${robot.id}/ (model.xml · policy_fast.onnx · meta.json)`;
-
-    updateSkillLabels(robot, null);
-
-    setEngineStatus("loading", `正在装载 ${robot.shortName} 的 MuJoCo WASM + ONNX 模型...`);
+    renderRobotMetaAndReadouts(robot);
+    setEngineStatus("loading", { key: "st_loading_robot", args: [{ __robotField: "shortName" }] });
     runtime.setRobot(robot);
     if (showingRobotVideo && robot.video) {
       robotDemoVideo.src = robot.video;
@@ -167,21 +225,9 @@
     }
   }
 
-  DATA.robots.forEach((r) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "robot-card";
-    btn.dataset.rid = r.id;
-    btn.innerHTML = `
-      <div class="robot-thumb"><img src="${r.thumb}" alt="${r.name}" loading="lazy" /></div>
-      <div class="robot-name">${r.shortName}</div>
-      <div class="robot-sub num">${r.trainTime}</div>
-    `;
-    btn.addEventListener("click", () => selectRobot(r));
-    robotGrid.appendChild(btn);
-  });
+  renderRobotGrid();
 
-  // 技能切换、双权重热切换与滑块绑定
+  // 技能切换与滑块绑定
   $("skillTabs").addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-skill]");
     if (!btn) return;
@@ -213,9 +259,9 @@
     slWz.value = wz.toFixed(1);
     slH.value = hVal.toFixed(1);
     slFric.value = friction.toFixed(2);
-    valVx.textContent = `${vx >= 0 ? "+" : ""}${vx.toFixed(2)} 米/秒`;
-    valWz.textContent = `${wz >= 0 ? "+" : ""}${wz.toFixed(1)} 弧度/秒`;
-    valH.textContent = `${hVal.toFixed(1)} 厘米`;
+    valVx.textContent = `${vx >= 0 ? "+" : ""}${vx.toFixed(2)} ${t("unit_ms")}`;
+    valWz.textContent = `${wz >= 0 ? "+" : ""}${wz.toFixed(1)} ${t("unit_rads")}`;
+    valH.textContent = `${hVal.toFixed(1)} ${t("unit_cm")}`;
     valFric.textContent = friction.toFixed(2);
   };
 
@@ -223,21 +269,21 @@
     const v = parseFloat(slVx.value);
     switchToManual();
     slVx.value = v.toFixed(2);
-    valVx.textContent = `${v >= 0 ? "+" : ""}${v.toFixed(2)} 米/秒`;
+    valVx.textContent = `${v >= 0 ? "+" : ""}${v.toFixed(2)} ${t("unit_ms")}`;
     runtime.setCommand({ vx: v });
   });
   slWz.addEventListener("input", () => {
     const v = parseFloat(slWz.value);
     switchToManual();
     slWz.value = v.toFixed(1);
-    valWz.textContent = `${v >= 0 ? "+" : ""}${v.toFixed(1)} 弧度/秒`;
+    valWz.textContent = `${v >= 0 ? "+" : ""}${v.toFixed(1)} ${t("unit_rads")}`;
     runtime.setCommand({ wz: v });
   });
   slH.addEventListener("input", () => {
     const v = parseFloat(slH.value);
     switchToManual();
     slH.value = v.toFixed(1);
-    valH.textContent = `${v.toFixed(1)} 厘米`;
+    valH.textContent = `${v.toFixed(1)} ${t("unit_cm")}`;
     runtime.setCommand({ hCm: v });
   });
   slFric.addEventListener("input", () => {
@@ -246,11 +292,15 @@
     runtime.setCommand({ friction: v });
   });
 
-  $("btnPlayPause").addEventListener("click", (e) => {
-    const next = !runtime.playing;
-    runtime.setPlaying(next);
-    e.target.textContent = next ? "暂停" : "继续";
-    e.target.classList.toggle("active", next);
+  function updatePlayPauseBtn() {
+    const btn = $("btnPlayPause");
+    if (!btn) return;
+    btn.textContent = runtime.playing ? t("btn_pause") : t("btn_resume");
+    btn.classList.toggle("active", runtime.playing);
+  }
+  $("btnPlayPause").addEventListener("click", () => {
+    runtime.setPlaying(!runtime.playing);
+    updatePlayPauseBtn();
   });
   $("btnJumpTrigger").addEventListener("click", () => runtime.triggerJump());
   $("btnPushTrigger").addEventListener("click", () => runtime.triggerPush());
@@ -267,6 +317,8 @@
   });
 
   selectRobot(DATA.robots[0]);
+  updatePlayPauseBtn();
+  applyViewportMode();
   runtime.start();
 
   // 4. 华南虎开源轮腿（SCUT）9 大分项演示 / 完整连播 / 九款 3×3 同框合集切换
@@ -274,8 +326,8 @@
   let curCh = 0;
   function renderShowcase() {
     const v = DATA.showcaseVersions[curVer] || DATA.showcaseVersions.ch;
-    $("verSummary").textContent = v.summary;
-    $("showcaseBadge").textContent = v.badge;
+    $("verSummary").textContent = pick(v, "summary");
+    $("showcaseBadge").textContent = pick(v, "badge");
     const pills = $("chapterPills");
     pills.innerHTML = "";
     if (curCh >= v.chapters.length) curCh = 0;
@@ -283,7 +335,7 @@
       const b = document.createElement("button");
       b.type = "button";
       b.className = `chapter-pill ${i === curCh ? "active" : ""}`;
-      b.textContent = c.title;
+      b.textContent = pick(c, "title");
       b.addEventListener("click", () => { curCh = i; renderShowcase(); });
       pills.appendChild(b);
     });
@@ -298,9 +350,9 @@
       }
     }
     const capTitle = $("showcaseCapTitle");
-    if (capTitle) capTitle.textContent = ch.title;
+    if (capTitle) capTitle.textContent = pick(ch, "title");
     const capMetric = $("showcaseCapMetric");
-    if (capMetric) capMetric.textContent = ch.metric;
+    if (capMetric) capMetric.textContent = pick(ch, "metric");
   }
   $("verTabs").addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-ver]");
@@ -310,63 +362,72 @@
     curCh = 0;
     renderShowcase();
   });
-  renderShowcase();
 
-  // 5. 三项评测数据表（从上到下全部直接展示）
-  const robotsBox = $("tableRobots");
-  if (robotsBox) {
-    const rows = DATA.robots.map((r, i) => `
-      <tr>
-        <td class="num">${i + 1}</td>
-        <td><strong>${r.name}</strong></td>
-        <td class="num">${r.massKg} 千克</td>
-        <td>${r.topology} · ${r.dof}</td>
-        <td class="num">${r.trainTime}</td>
-        <td><span class="chip ${r.ready ? "good" : "amber"}">${r.status}</span></td>
-      </tr>
-    `).join("");
-    robotsBox.innerHTML = `
-      <table>
-        <thead><tr><th>序号</th><th>机型名称</th><th>质量</th><th>构型与自由度</th><th>训练耗时</th><th>实测指标</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>`;
+  // 5. 三项评测数据表
+  function renderTables() {
+    const robotsBox = $("tableRobots");
+    if (robotsBox) {
+      const h = t("th_robots");
+      const rows = DATA.robots.map((r, i) => `
+        <tr>
+          <td class="num">${i + 1}</td>
+          <td><strong>${pick(r, "name")}</strong></td>
+          <td class="num">${r.massKg} ${t("unit_kg")}</td>
+          <td>${pick(r, "topology")} · ${pick(r, "dof")}</td>
+          <td class="num">${pick(r, "trainTime")}</td>
+          <td><span class="chip ${r.ready ? "good" : "amber"}">${pick(r, "status")}</span></td>
+        </tr>
+      `).join("");
+      robotsBox.innerHTML = `
+        <table>
+          <thead><tr>${h.map((c) => `<th>${c}</th>`).join("")}</tr></thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
+
+    const ablationBox = $("tableAblation");
+    if (ablationBox) {
+      const h = t("th_ablation");
+      const srcRows = pick(DATA, "ablationRows");
+      const rows = srcRows.map((row) => `
+        <tr><td><strong>${row[0]}</strong></td><td>${row[1]}</td><td class="num">${row[2]}</td><td class="num"><strong>${row[3]}</strong></td><td><span class="chip good">${row[4]}</span></td></tr>
+      `).join("");
+      ablationBox.innerHTML = `
+        <table>
+          <thead><tr>${h.map((c) => `<th>${c}</th>`).join("")}</tr></thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
+
+    const drBox = $("tableDr");
+    if (drBox) {
+      const h = t("th_dr");
+      const srcRows = pick(DATA, "drRows");
+      const rows = srcRows.map((row) => `
+        <tr><td><strong>${row[0]}</strong></td><td class="num">${row[1]}</td></tr>
+      `).join("");
+      drBox.innerHTML = `
+        <table>
+          <thead><tr>${h.map((c) => `<th>${c}</th>`).join("")}</tr></thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
   }
 
-  const ablationBox = $("tableAblation");
-  if (ablationBox) {
-    const rows = DATA.ablationRows.map((row) => `
-      <tr><td><strong>${row[0]}</strong></td><td>${row[1]}</td><td class="num">${row[2]}</td><td class="num"><strong>${row[3]}</strong></td><td><span class="chip good">${row[4]}</span></td></tr>
-    `).join("");
-    ablationBox.innerHTML = `
-      <table>
-        <thead><tr><th>配置方案</th><th>环境与世界模型规模</th><th>显存与功耗</th><th>从零收敛耗时</th><th>25 项核心评测</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>`;
-  }
-
-  const drBox = $("tableDr");
-  if (drBox) {
-    const rows = DATA.drRows.map((row) => `
-      <tr><td><strong>${row[0]}</strong></td><td class="num">${row[1]}</td></tr>
-    `).join("");
-    drBox.innerHTML = `
-      <table>
-        <thead><tr><th>域随机化维度</th><th>训练随机范围</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>`;
-  }
-
-  // 5b. 渲染同一模型 9 大能力解锁时间线（点击卡片联动切换对应能力展示）
+  // 5b. 渲染同一模型 9 大能力解锁时间线
   const tlGrid = $("timelineGrid");
-  if (tlGrid && DATA.unlockTimeline) {
+  function renderTimeline() {
+    if (!tlGrid || !DATA.unlockTimeline) return;
     tlGrid.innerHTML = DATA.unlockTimeline.map((item, idx) => `
       <button type="button" class="tl-node ${item.pending ? "pending" : ""}" data-tl-idx="${idx}">
-        <span class="tl-step">${item.step}</span>
-        <div class="tl-title">${item.title}</div>
-        <div class="tl-time num">${item.time}</div>
-        <div class="tl-desc">${item.desc}</div>
+        <span class="tl-step">${pick(item, "step")}</span>
+        <div class="tl-title">${pick(item, "title")}</div>
+        <div class="tl-time num">${pick(item, "time")}</div>
+        <div class="tl-desc">${pick(item, "desc")}</div>
       </button>
     `).join("");
+  }
+  if (tlGrid) {
     tlGrid.addEventListener("click", (e) => {
       const card = e.target.closest("button[data-tl-idx]");
       if (!card) return;
@@ -388,35 +449,39 @@
     });
   }
 
-  // 5c. 渲染参考论文/开源代码卡片（极简：仅标题与网址）与 9 款轮腿机械结构来源表（无质量列、构型去括号）
-  const refGrid = $("refGrid");
-  if (refGrid && DATA.paperAndCodeRefs) {
-    refGrid.innerHTML = DATA.paperAndCodeRefs.map((ref) => `
-      <a class="glass-card ref-card ref-card-min" href="${ref.url}" target="_blank" rel="noopener">
-        <h4>${ref.name}</h4>
-        <span class="ref-link">${ref.url} ↗</span>
-      </a>
-    `).join("");
-  }
-  const mechTable = $("mechSourceTable");
-  if (mechTable) {
-    const cleanTopo = (s) => String(s || "").replace(/[（(][^）)]*[）)]/g, "").trim();
-    const rows = DATA.robots.map((r, i) => `
-      <tr>
-        <td class="num">${i + 1}</td>
-        <td><strong>${r.name}</strong></td>
-        <td>${cleanTopo(r.topology)}</td>
-        <td><a class="ref-link" href="${r.upstream}" target="_blank" rel="noopener">查看上游仓库 ↗</a></td>
-      </tr>
-    `).join("");
-    mechTable.innerHTML = `
-      <table>
-        <thead><tr><th>序号</th><th>机型名称</th><th>机械构型</th><th>机械结构上游仓库</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>`;
+  // 5c. 参考论文/开源代码卡片与 9 款轮腿机械结构来源表
+  function renderSources() {
+    const refGrid = $("refGrid");
+    if (refGrid && DATA.paperAndCodeRefs) {
+      refGrid.innerHTML = DATA.paperAndCodeRefs.map((ref) => `
+        <a class="glass-card ref-card ref-card-min" href="${ref.url}" target="_blank" rel="noopener">
+          <h4>${ref.name}</h4>
+          <span class="ref-link">${ref.url} ↗</span>
+        </a>
+      `).join("");
+    }
+    const mechTable = $("mechSourceTable");
+    if (mechTable) {
+      const h = t("th_mech");
+      const cleanTopo = (s) => String(s || "").replace(/[（(][^）)]*[）)]/g, "").trim();
+      const rows = DATA.robots.map((r, i) => `
+        <tr>
+          <td class="num">${i + 1}</td>
+          <td><strong>${pick(r, "name")}</strong></td>
+          <td>${cleanTopo(pick(r, "topology"))}</td>
+          <td><a class="ref-link" href="${r.upstream}" target="_blank" rel="noopener">${t("view_upstream")}</a></td>
+        </tr>
+      `).join("");
+      mechTable.innerHTML = `
+        <table>
+          <thead><tr>${h.map((c) => `<th>${c}</th>`).join("")}</tr></thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
   }
 
   // 5d. AnyMotion 风格：闭环严格通过率 vs 训练时长交互曲线图
+  let renderCurvesRef = null;
   (function initPassRateCurves() {
     const svg = $("curveSvg");
     const tip = $("curveTooltip");
@@ -436,6 +501,11 @@
       fudan_infantry_v4: "#64748b",
     };
 
+    const robotNameById = (rid, fallback) => {
+      const r = DATA.robots.find((x) => x.id === rid);
+      return r ? pick(r, "shortName") : fallback;
+    };
+
     let curveData = null;
     let activeFamily = "all";
     let hoveredRid = null;
@@ -451,13 +521,11 @@
       const sy = (pct) => padT + (1 - pct / 100) * plotH;
 
       const parts = [];
-      // 水平网格与 Y 轴刻度 (0%..100%)
       for (const yv of [0, 25, 50, 75, 100]) {
         const yy = sy(yv);
         parts.push(`<line x1="${padL}" y1="${yy.toFixed(1)}" x2="${W - padR}" y2="${yy.toFixed(1)}" stroke="#e2e8f0" stroke-width="1"/>`);
         parts.push(`<text x="${padL - 10}" y="${(yy + 4).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="11.5" font-family="var(--font-mono)">${yv}%</text>`);
       }
-      // 垂直 X 轴刻度
       const xStep = xMax <= 2.4 ? 0.4 : 0.5;
       for (let xm = 0; xm <= xMax + 1e-6; xm += xStep) {
         const xx = sx(xm);
@@ -465,7 +533,6 @@
         parts.push(`<text x="${xx.toFixed(1)}" y="${H - 16}" text-anchor="middle" fill="#64748b" font-size="11.5" font-family="var(--font-mono)">${xm.toFixed(1)} min</text>`);
       }
 
-      // 首次达到最高通过率的虚线标记
       items.forEach((d) => {
         const col = COLORS[d.id] || "#0071e3";
         const bestPt = d.points.find((p) => p.passed === d.best_passed && p.iter > 0);
@@ -475,7 +542,6 @@
         }
       });
 
-      // 折线与交互圆点
       items.forEach((d) => {
         const col = COLORS[d.id] || "#0071e3";
         const isHi = !hoveredRid || hoveredRid === d.id;
@@ -492,9 +558,11 @@
       svg.innerHTML = parts.join("");
       legend.innerHTML = items.map((d) => {
         const col = COLORS[d.id] || "#0071e3";
-        return `<span class="curve-leg-item" data-rid="${d.id}"><i style="background:${col}"></i><strong>${d.name}</strong><em class="num">${d.best_passed}/25 · ${d.pick_min.toFixed(2)}m</em></span>`;
+        const dName = robotNameById(d.id, d.name);
+        return `<span class="curve-leg-item" data-rid="${d.id}"><i style="background:${col}"></i><strong>${dName}</strong><em class="num">${d.best_passed}/25 · ${d.pick_min.toFixed(2)}m</em></span>`;
       }).join("");
     }
+    renderCurvesRef = renderCurves;
 
     svg.addEventListener("mousemove", (e) => {
       const c = e.target.closest("circle[data-rid]");
@@ -512,10 +580,11 @@
       tip.style.left = `${left}px`;
       tip.style.top = `${top}px`;
       tip.style.display = "block";
+      const dName = robotNameById(d.id, d.name);
       tip.innerHTML = `
-        <div class="ct-head">${d.name} · iter ${p.iter}</div>
-        <div class="ct-val num">${p.passed}/${p.total} 严格通过（${p.pct.toFixed(0)}%）</div>
-        <div class="ct-sub num">${p.min.toFixed(2)} 分钟 · 最佳 ${d.best_passed}/25${p.jump_clr_cm != null ? ` · 离地 ${p.jump_clr_cm} cm` : ""}</div>
+        <div class="ct-head">${dName} · iter ${p.iter}</div>
+        <div class="ct-val num">${t("curve_pass_fmt", p.passed, p.total, p.pct.toFixed(0))}</div>
+        <div class="ct-sub num">${t("curve_sub_fmt", p.min.toFixed(2), d.best_passed, p.jump_clr_cm)}</div>
       `;
     });
     svg.addEventListener("mouseleave", () => {
@@ -544,8 +613,28 @@
       .catch(() => {});
   })();
 
-  // 移动端（iOS Safari / 微信内置浏览器 / 安卓浏览器）视口精准播停 + 自动播放守护器
-  // 仅播放当前视口内可见视频、离开视口自动暂停，彻底避免手机同时硬解多路 1080p 视频抢爆解码器槽位
+  // 初始渲染全部动态模块
+  renderShowcase();
+  renderTables();
+  renderTimeline();
+  renderSources();
+
+  // 无刷新响应中英文切换事件
+  window.addEventListener("rapidwm:langchange", () => {
+    renderRobotGrid();
+    renderRobotMetaAndReadouts(activeRobot);
+    renderTelemetryLabels(latestTel);
+    updatePlayPauseBtn();
+    btnToggleVideo.textContent = showingRobotVideo ? t("btn_toggle_video_to_3d") : t("btn_toggle_video_to_video");
+    refreshEngineStatusText();
+    renderShowcase();
+    renderTables();
+    renderTimeline();
+    renderSources();
+    if (renderCurvesRef) renderCurvesRef();
+  });
+
+  // 移动端视口精准播停 + 自动播放守护器
   (function initMobileAutoplay() {
     const autoVideos = Array.from(document.querySelectorAll("video[autoplay]"));
     if (!autoVideos.length) return;
@@ -598,14 +687,10 @@
       v.addEventListener("click", () => { if (v.paused) tryPlay(v); });
     });
 
-    // 1) 首屏加载优先播当前视口可见视频（不再一次性唤醒屏幕外全部视频）
     playVisible();
     window.addEventListener("load", playVisible, { once: true });
-
-    // 2) 微信内置浏览器自动播事件
     document.addEventListener("WeixinJSBridgeReady", playVisible, false);
 
-    // 3) 视口观察：滚入即播、滚出即停，确保手机端硬解槽位始终充裕
     if ("IntersectionObserver" in window) {
       const vio = new IntersectionObserver(
         (entries) => {
@@ -625,13 +710,11 @@
       autoVideos.forEach((v) => vio.observe(v));
     }
 
-    // 4) 任意轻触/滑动结束瞬间解锁当前可见视频（兼容 iOS 低电量模式与严控自动播放的国产手机浏览器）
     const unlockGesture = () => { playVisible(); };
     ["touchstart", "touchend", "pointerdown", "click"].forEach((ev) =>
       window.addEventListener(ev, unlockGesture, { passive: true, capture: true })
     );
 
-    // 5) 切回前台恢复可见视频播放
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) playVisible();
     });
