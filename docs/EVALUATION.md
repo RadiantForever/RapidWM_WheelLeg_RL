@@ -1,5 +1,7 @@
 # RapidWM_WheelLeg_RL 标准 25 项核心评测规范
 
+**简体中文** | [English](EVALUATION_EN.md)
+
 本文档定义 `RapidWM_WheelLeg_RL` 的统一闭环评测标准，与代码中的确定性 CPU MuJoCo 评估器（[`rapidwm_wheelleg/eval.py`](../rapidwm_wheelleg/eval.py)）、程序化地形构建器（[`rapidwm_wheelleg/terrain.py`](../rapidwm_wheelleg/terrain.py)）以及单模型能力解锁时间线脚本（[`tools/extract_unlock_timeline.py`](../tools/extract_unlock_timeline.py)）保持严格一致。
 
 ---

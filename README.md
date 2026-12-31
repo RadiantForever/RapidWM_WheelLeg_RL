@@ -1,5 +1,7 @@
 # RapidWM_WheelLeg_RL
 
+**简体中文** | [English](README_EN.md)
+
 ### 一个通用轮腿世界模型强化学习框架：零改代码适配多种异构轮腿，单卡 RTX 4090 几分钟训练多能力单策略模型。
 
 [![License](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](LICENSE)
