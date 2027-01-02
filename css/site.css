@@ -485,7 +485,7 @@ button, input { font-family: inherit; }
 .speed-card { padding: 28px 30px; margin-bottom: 24px; }
 .bar-row {
   display: grid;
-  grid-template-columns: 230px 1fr 110px;
+  grid-template-columns: 265px 1fr 185px;
   align-items: center;
   gap: 18px;
   padding: 13px 0;
@@ -510,14 +510,16 @@ button, input { font-family: inherit; }
 }
 .bar-fill.mid { background: #64748b; }
 .bar-fill.fast { background: #38bdf8; }
+.bar-fill.v01 { background: #0ea5e9; }
 .bar-fill.ultra { background: linear-gradient(90deg, #0071e3, #2563eb); }
 .bar-val {
   text-align: right;
   font-weight: 800;
-  font-size: 16px;
+  font-size: 15px;
+  line-height: 1.35;
   color: var(--ink);
 }
-.bar-row.highlight .bar-val { color: var(--blue); font-size: 18px; }
+.bar-row.highlight .bar-val { color: var(--blue); font-size: 15.5px; }
 
 .kpi-strip {
   display: grid;

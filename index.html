@@ -4,9 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>RapidWM_WheelLeg_RL · World-Model RL for Wheel-Legged Robots</title>
-  <meta name="description" content="Universal world-model RL framework: train a multi-skill policy from scratch in 1.5 minutes on a single RTX 4090, with real-time browser MuJoCo WASM simulation across 9 wheel-legged robots." />
+  <meta name="description" content="Universal world-model RL framework for wheel-legged robots: v0.2 unlocks multi-skill locomotion in ~18 s and completes 1500 iters in 46.5 s (1000 iters in 34 s) on a single RTX 4090 in simulation, with 9-robot browser MuJoCo WASM demo." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%25' stop-color='%230066d6'/><stop offset='100%25' stop-color='%230ea5e9'/></linearGradient></defs><rect width='36' height='36' rx='10' fill='url(%23g)'/><rect x='11' y='7.5' width='15' height='5' rx='2.5' fill='white'/><path d='M18.5 12.5 L12.5 19 L19 24.8' stroke='white' stroke-width='2.7' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='12.5' cy='19' r='1.6' fill='white'/><circle cx='19' cy='24.8' r='5.1' stroke='white' stroke-width='2.5' fill='none'/><circle cx='19' cy='24.8' r='1.7' fill='white'/></svg>" />
-  <link rel="stylesheet" href="css/site.css?v=20261231i18n" />
+  <link rel="stylesheet" href="css/site.css?v=20270101v02" />
 </head>
 <body>
   <!-- 顶部悬浮毛玻璃胶囊导航栏（对标 AnyMotion） -->
@@ -55,10 +55,9 @@
     <div class="hero-fold">
       <div class="hero-top-stage">
         <div class="hero-center">
-          <h1 data-i18n-html="hero_h1">一个世界模型。<br /><span class="accent">九款轮腿机器人,2分钟训练多能力单策略模型</span></h1>
+          <h1 data-i18n-html="hero_h1">一个世界模型。<br /><span class="accent">九款轮腿机器人,1 分钟内训练多能力单策略模型</span></h1>
           <p class="hero-lede" data-i18n-html="hero_lede">
-            单卡 RTX 4090 从零训练 <span class="hl">1.50 分钟解锁多能力</span> · 显存占用 <span class="hl">3.6 GB</span> ·
-            <strong>九款开链与闭环轮腿</strong>零改代码通用跑通。
+            v0.2 单卡 RTX 4090 从零训练（华南虎轮腿仿真）：<span class="hl">~18 秒解锁多能力</span> · <span class="hl">1000 轮 34 秒 / 1500 轮 46.5 秒</span> · 显存 <span class="hl">3.6 GB</span>（v0.1 已在 9 款轮腿验证；所有数据均在仿真环境测得，暂未实机部署）。
           </p>
           <div class="hero-author">
             <a href="https://github.com/RadiantForever" target="_blank" rel="noopener" data-i18n="hero_author">邱海宏 (Haihong Qiu)</a>
@@ -85,11 +84,11 @@
         <div class="hero-stage-grid">
           <div class="hero-panel">
             <video src="assets/videos/scut/ch02_2step_80.mp4?v=20261228v28" autoplay loop muted playsinline webkit-playsinline="true" x5-playsinline="true" preload="metadata" poster="assets/step2_80_preview.png?v=20261228v28"></video>
-            <span class="hero-panel-cap" data-i18n="hero_cap_1">华南虎开源轮腿（SCUT）· 1.50 分钟解锁两级 80 cm 等高台阶连跳</span>
+            <span class="hero-panel-cap" data-i18n="hero_cap_1">华南虎开源轮腿（SCUT）· 两级 80 cm 等高台阶连跳（仿真演示）</span>
           </div>
           <div class="hero-panel">
             <video src="assets/videos/robots9/all9_wheellegs_1080p.mp4?v=20261229gap" autoplay loop muted playsinline webkit-playsinline="true" x5-playsinline="true" preload="metadata" poster="assets/hero_8_grid.png"></video>
-            <span class="hero-panel-cap" data-i18n="hero_cap_2">九款开源轮腿 3×3 同框实测 · 世界模型分钟级收敛</span>
+            <span class="hero-panel-cap" data-i18n="hero_cap_2">v0.1 九款开源轮腿 3×3 同框仿真（1.20–2.01 分钟）</span>
           </div>
         </div>
       </div>
@@ -98,11 +97,11 @@
       <div class="pillars">
         <div class="glass-card pillar">
           <div class="pillar-top">
-            <span data-i18n="p1_top">01 · 极速想象梯度训练</span>
-            <span class="pillar-badge" data-i18n="p1_badge">单卡 4090</span>
+            <span data-i18n="p1_top">01 · 世界模型想象梯度训练</span>
+            <span class="pillar-badge" data-i18n="p1_badge">单卡 RTX 4090 · v0.2</span>
           </div>
-          <h3 data-i18n="p1_h3">1.50 分钟从零收敛</h3>
-          <p data-i18n="p1_p">用紧凑神经网络世界模型在想象轨迹中直接反传策略梯度，打破传统强化学习小时级等待。</p>
+          <h3 data-i18n="p1_h3">~18 秒解锁 · 46.5 秒 1500 轮</h3>
+          <p data-i18n="p1_p">v0.2 双流并行 + 编译加速使单轮提速 3.05×（24.3 ms/轮）：300 轮约 18 秒解锁多能力，1000 轮 34 秒、1500 轮 46.5 秒完成仿真训练。</p>
           <div class="pillar-links">
             <a href="#speed" data-i18n="link_detail">查看详情 ↓</a>
             <a href="https://github.com/RadiantForever/RapidWM_WheelLeg_RL/blob/main/docs/EVALUATION.md" data-i18n-eval-link target="_blank" rel="noopener" data-i18n="link_eval">评测标准 ↗</a>
@@ -112,11 +111,11 @@
 
         <div class="glass-card pillar">
           <div class="pillar-top">
-            <span data-i18n="p2_top">02 · 九大能力演示</span>
-            <span class="pillar-badge" data-i18n="p2_badge">仿真评测</span>
+            <span data-i18n="p2_top">02 · 多能力越障与特技仿真</span>
+            <span class="pillar-badge" data-i18n="p2_badge">26 项仿真评测</span>
           </div>
-          <h3 data-i18n="p2_h3">1.50 分钟解锁多能力越障</h3>
-          <p data-i18n="p2_p">同一策略覆盖 ±3.0 m/s 行进、跳跃、40 cm 盲下、24° 陡坡、60 cm 飞坡、两级台阶与横板跨越。</p>
+          <h3 data-i18n="p2_h3">纯盲 40 cm 直跳 + 地形特技</h3>
+          <p data-i18n="p2_p">纯指令单策略新增一次直跳 40 cm 垂直台阶，覆盖陡坡、阶梯、飞坡、两级台阶与横板；另提供参考轨迹跟踪脚本，支持飞坡 360° 前空翻与 40 cm 台阶转体 180°。</p>
           <div class="pillar-links">
             <a href="#showcase" data-i18n="link_detail">查看详情 ↓</a>
             <a href="https://github.com/RadiantForever/RapidWM_WheelLeg_RL/blob/main/docs/EVALUATION.md" data-i18n-eval-link target="_blank" rel="noopener" data-i18n="link_eval">评测标准 ↗</a>
@@ -130,7 +129,7 @@
             <span class="pillar-badge" data-i18n="p3_badge">浏览器实时仿真</span>
           </div>
           <h3 data-i18n="p3_h3">九款异构轮腿零改代码</h3>
-          <p data-i18n="p3_p">统一声明式参数文件 + 通用可微正运动学自动标定，分钟级训练权重直接在网页运行真物理仿真。</p>
+          <p data-i18n="p3_p">统一声明式参数文件 + 通用可微正运动学自动标定；v0.1 已在 9 款轮腿跑通，训练权重可直接导出并在网页运行实时物理仿真。</p>
           <div class="pillar-links">
             <a href="#playground" data-i18n="link_detail">查看详情 ↓</a>
             <a href="https://github.com/RadiantForever/RapidWM_WheelLeg_RL/blob/main/docs/EVALUATION.md" data-i18n-eval-link target="_blank" rel="noopener" data-i18n="link_eval">评测标准 ↗</a>
@@ -146,11 +145,9 @@
     <div class="wrap">
       <div class="sec-head rv">
         <div class="eyebrow" data-i18n="sec1_eyebrow">01 · 训练速度突破</div>
-        <h2 data-i18n="sec1_h2">不再需要堆叠算力，也不用干等几小时。</h2>
+        <h2 data-i18n="sec1_h2">单轮提速 3.05×：约 18 秒解锁多能力，46.5 秒完成 1500 轮。</h2>
         <p data-i18n-html="sec1_p">
-          下方<strong>世界模型</strong>的收敛速度与能力解锁时间线数据，均基于<strong>华南虎轮腿模型（SCUT wheeled-legged_RL）</strong>在单卡 RTX 4090 上实测测得（传统无模型 PPO 仅标注常见训练耗时量级，非华南虎模型 PPO 实测数据）：
-          在全量域随机化（地面摩擦、质量缩放、质心偏移、电机延迟与周期外力推搡）全程开启的前提下，
-          缩小并行环境与世界模型规模反而大幅提升梯度更新效率，单张消费级显卡即可在两分钟内跑出完整多能力策略。
+          下方<strong>世界模型</strong>的收敛速度与能力解锁时间线数据，均基于<strong>华南虎轮腿模型（SCUT wheeled-legged_RL）</strong>在单卡 RTX 4090 的 MuJoCo / MuJoCo-Warp 仿真环境中测得（传统无模型 PPO 仅标注常见耗时量级，非华南虎实测；暂未部署到实体真机）。v0.1 已在 9 款异构轮腿验证通用性，v0.2 在华南虎轮腿上进一步引入双流并行、编译加速与默认扩展域随机化，单轮耗时由 74.1 ms 降至 24.3 ms。
         </p>
       </div>
 
@@ -175,39 +172,48 @@
 
         <div class="bar-row">
           <div class="bar-label">
-            <strong data-i18n="bar3_title">本框架 · 1024 环境中规模配置</strong>
+            <strong data-i18n="bar3_title">本框架 v0.1 · 1024 环境中规模配置</strong>
             <span data-i18n="bar3_sub">768×3 世界模型 · 步长 16 · 6.2 GB / 230 W · 核心 25/25 全通</span>
           </div>
-          <div class="bar-track"><div class="bar-fill fast" data-width="12%"></div></div>
+          <div class="bar-track"><div class="bar-fill fast" data-width="14%"></div></div>
           <div class="bar-val num" data-i18n="bar3_val">4.6 分钟</div>
+        </div>
+
+        <div class="bar-row">
+          <div class="bar-label">
+            <strong data-i18n="bar4_title">本框架 v0.1 · 512 环境配置（开源初版）</strong>
+            <span data-i18n="bar4_sub">512×3 世界模型 · 步长 16 · 3.6 GB / 148 W · 1000 轮达成 25/25</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill v01" data-width="6.5%"></div></div>
+          <div class="bar-val num" data-i18n="bar4_val">1000 轮 1.50 分钟</div>
         </div>
 
         <div class="bar-row highlight">
           <div class="bar-label">
-            <strong data-i18n="bar4_title">本框架 · 512 环境配置（默认）</strong>
-            <span data-i18n="bar4_sub">512×3 世界模型 · 步长 16 · 3.6 GB / 148 W · 核心 25/25 全通</span>
+            <strong data-i18n="bar5_title">本框架 v0.2 · 512 环境配置（当前默认）</strong>
+            <span data-i18n="bar5_sub">512×3 世界模型 · 单轮 24.3 ms · 3.6 GB · 26 项含 40 cm 直跳（华南虎仿真实测）</span>
           </div>
-          <div class="bar-track"><div class="bar-fill ultra" data-width="4.5%"></div></div>
-          <div class="bar-val num" data-i18n="bar4_val">1.50 分钟</div>
+          <div class="bar-track"><div class="bar-fill ultra" data-width="3.2%"></div></div>
+          <div class="bar-val num" data-i18n-html="bar5_val">1000 轮 34 秒<br />1500 轮 46.5 秒</div>
         </div>
       </div>
 
       <div class="glass-card kpi-strip rv">
         <div class="kpi-item">
-          <div class="kpi-val blue num" data-i18n="kpi1_val">1.50 分钟</div>
-          <div class="kpi-desc" data-i18n="kpi1_desc">华南虎轮腿从零随机初始化到 25 项核心全通（90.2 秒）</div>
+          <div class="kpi-val blue num" data-i18n="kpi1_val">~18 秒</div>
+          <div class="kpi-desc" data-i18n="kpi1_desc">v0.2 华南虎轮腿 300 轮从零解锁 21–22 / 26 项核心能力（仿真测得）</div>
         </div>
         <div class="kpi-item">
-          <div class="kpi-val num" data-i18n="kpi2_val">3.6 GB</div>
-          <div class="kpi-desc" data-i18n="kpi2_desc">RTX 4090 实测显存占用</div>
+          <div class="kpi-val num" data-i18n="kpi2_val">46.5 秒</div>
+          <div class="kpi-desc" data-i18n="kpi2_desc">1500 轮完整收敛（1000 轮 34 秒），最高通过 25 / 26 含 40 cm 垂直台阶直跳</div>
         </div>
         <div class="kpi-item">
-          <div class="kpi-val num" data-i18n="kpi3_val">9 款轮腿</div>
-          <div class="kpi-desc" data-i18n="kpi3_desc">横跨 1.68 至 34.91 千克，新增机型仅配参数文件</div>
+          <div class="kpi-val num" data-i18n="kpi3_val">3.6 GB</div>
+          <div class="kpi-desc" data-i18n="kpi3_desc">单卡 RTX 4090 显存占用 · 单轮耗时 24.3 ms（较 v0.1 提速 3.05×）</div>
         </div>
         <div class="kpi-item">
-          <div class="kpi-val num" data-i18n="kpi4_val">0 摔倒</div>
-          <div class="kpi-desc" data-i18n="kpi4_desc">跳跃、40 cm 高台盲下、24° 陡坡、60 cm 飞坡、20+20 cm 两级台阶与 27×35 cm 横板全覆盖</div>
+          <div class="kpi-val num" data-i18n="kpi4_val">9 款轮腿</div>
+          <div class="kpi-desc" data-i18n="kpi4_desc">v0.1 已在 1.68–34.91 kg 九款异构轮腿验证；v0.2 测试基于华南虎仿真</div>
         </div>
       </div>
 
@@ -215,9 +221,9 @@
       <div class="glass-card timeline-card rv">
         <div class="showcase-top" style="margin-bottom:0;">
           <div>
-            <div class="eyebrow" style="margin-bottom:2px;" data-i18n="tl_eyebrow">同一模型 · 单次从零训练 9 大能力解锁时间线</div>
+            <div class="eyebrow" style="margin-bottom:2px;" data-i18n="tl_eyebrow">同一模型 · v0.1 单次从零训练 9 大能力解锁时间线（v0.2 在 300 轮约 18 秒即达 21–22 / 26）</div>
             <p style="margin:0; font-size:14px; color:var(--ink-2);" data-i18n-html="tl_p">
-              记录同一个网络从零训练过程中依次解锁 <strong>小陀螺/变腿 → 跳跃 → 上台阶 → 速度 → 高台盲下 → 陡坡 → 飞坡 → 跳横板（1.05 分钟）→ 跳两级台阶（1.50 分钟）</strong> 的精确时刻（点击任意卡片直达对应展示）。
+              记录 v0.1 同一个网络从零训练过程中依次解锁 <strong>小陀螺/变腿 → 跳跃 → 上台阶 → 速度 → 高台盲下 → 陡坡 → 飞坡 → 跳横板（1.05 分钟）→ 跳两级台阶（1.50 分钟）</strong> 的精确时刻（点击任意卡片直达对应演示）。
             </p>
           </div>
           <span class="chip" data-i18n="tl_chip">点击卡片直达展示</span>
@@ -231,26 +237,27 @@
   <section class="sec" id="showcase">
     <div class="wrap">
       <div class="sec-head rv">
-        <div class="eyebrow" data-i18n="sec2_eyebrow">02 · 华南虎开源轮腿（SCUT）分项实测</div>
-        <h2 data-i18n="sec2_h2">覆盖 ±3.0 m/s 速度、跳跃、60 cm 飞坡、20+20 cm 两级台阶与 27×35 cm 横板跨越。</h2>
+        <div class="eyebrow" data-i18n="sec2_eyebrow">02 · 华南虎开源轮腿（SCUT）分项仿真演示</div>
+        <h2 data-i18n="sec2_h2">覆盖纯指令 40 cm 垂直台阶直跳、全套越障能力，以及两项独立轨迹跟踪地形特技。</h2>
       </div>
 
       <div class="glass-card showcase-card rv">
         <div class="showcase-top">
           <div class="seg" id="verTabs" role="tablist" aria-label="Showcase Mode">
-            <button class="active" data-ver="ch" data-i18n="ver_ch">华南虎 9 大分项演示</button>
-            <button data-ver="full" data-i18n="ver_full">完整 9 项连播</button>
+            <button class="active" data-ver="v02" data-i18n="ver_v02">v0.2 新增能力与特技</button>
+            <button data-ver="ch" data-i18n="ver_ch">华南虎 v0.1 九大分项</button>
+            <button data-ver="full" data-i18n="ver_full">v0.1 完整 9 项连播</button>
             <button data-ver="all9" data-i18n="ver_all9">九款轮腿 3×3 同框合集</button>
           </div>
-          <span class="chip good" id="verSummary">1.50 分钟解锁 9/9 多能力 · MuJoCo 仿真</span>
+          <span class="chip good" id="verSummary">v0.2 华南虎轮腿仿真演示 · 含单策略直跳 40 cm 台阶与 2 项独立轨迹跟踪特技</span>
         </div>
 
         <div class="chapter-pills" id="chapterPills"></div>
-        <div class="showcase-metric-line num" id="showcaseCapMetric">0.60 分钟（iter 400）首次通过跳跃评测 · 1.50 分钟最终模型轮底离地 39.7 cm · 峰值 53.8 cm · 零摔倒</div>
+        <div class="showcase-metric-line num" id="showcaseCapMetric">参考 AnyMotion 轨迹跟踪思路 · 单独训练（RTX 4090 约 3–7 分钟）· 无云台华南虎（19.28 kg）冲 17° 飞坡跨 60 cm 凹坑前空翻 360° 稳落仿真</div>
 
         <div class="media-stage" id="showcaseStage">
-          <video id="showcaseVideo" src="assets/videos/scut/ch01_jump.mp4" autoplay loop muted playsinline webkit-playsinline="true" x5-playsinline="true" preload="metadata" controls poster="assets/thumbs/wheelbipe_v14_2.png"></video>
-          <span class="media-badge" id="showcaseBadge">华南虎轮腿 · 训练 1.50 分钟 9/9 多能力解锁</span>
+          <video id="showcaseVideo" src="assets/videos/v02/v02_gap_flyramp_front360.mp4" autoplay loop muted playsinline webkit-playsinline="true" x5-playsinline="true" preload="metadata" controls poster="assets/v02_gap_front360_poster.png"></video>
+          <span class="media-badge" id="showcaseBadge">华南虎轮腿 v0.2 · 新增能力与地形特技仿真</span>
         </div>
       </div>
     </div>
@@ -395,14 +402,14 @@
     <div class="wrap">
       <div class="sec-head rv">
         <div class="eyebrow" data-i18n="sec4_eyebrow">04 · 核心方法与多机型评测数据</div>
-        <h2 data-i18n="sec4_h2">四项核心设计，让任意轮腿几分钟跑出多能力的策略。</h2>
+        <h2 data-i18n="sec4_h2">四项核心设计，让轮腿机器人 1 分钟内跑出多能力策略。</h2>
         <p data-i18n="sec4_p">不依赖特定机型解析动力学，从跨构型自动标定、半隐式世界模型反传、梯度稳控到全量域随机化端到端打通。</p>
       </div>
 
       <div class="glass-card method-callout rv">
         <div class="method-callout-tag" data-i18n="callout_tag">无外置视觉 / 雷达 · 纯本体底层控制</div>
         <p data-i18n-html="callout_p">
-          <strong>纯本体底层运动策略（Proprioceptive Locomotion）</strong>：本框架训练的是无需相机、雷达或高程图的纯本体底层控制策略，仅依赖 IMU、关节状态与外部速度/腿高/起跳指令。机器人可纯盲通过陡坡、连续阶梯与 40 cm 高台盲下；面对两级台阶、横板或凹坑时，只需由操作手遥控或上层规划模块给出起跳时机指令，策略即可自主完成滞空姿态控制与盲落地缓冲，可直接作为实机遥控或上层视觉导航的执行底座。
+          <strong>纯本体底层运动策略（Proprioceptive Locomotion）</strong>：本框架训练的是无需相机、雷达或高程图的纯本体底层控制策略，仅依赖 IMU、关节状态与外部速度/腿高/起跳指令。机器人可纯盲通过陡坡、连续阶梯与 40 cm 高台盲下；面对 40 cm 垂直台阶、两级台阶、横板或凹坑时，只需由操作手遥控或上层规划模块给出起跳时机指令，策略即可自主完成起跳蓄力、滞空姿态控制与盲落地缓冲，可直接作为实机遥控或上层视觉导航的执行底座。
         </p>
       </div>
 
@@ -411,7 +418,7 @@
           <span class="method-num">1</span>
           <h3 data-i18n="m1_h3">声明式参数配置 + 通用可微正运动学（DiffFK）</h3>
           <p data-i18n="m1_p">
-            新增开链、四闭环、五连杆或线性气弹簧轮腿仅需填写一份 TOML 配置，框架自动完成闭环约束注入、无用自由度焊接与多高度重力沉降标定；纯 PyTorch 运动树正运动学实时提供防劈叉与轮底离地间隙梯度，彻底告别手写闭链逆解。
+            新增开链、四闭环、五连杆或线性气弹簧轮腿仅需填写一份 TOML 配置，框架自动完成闭环约束注入、无用自由度焊接与多高度重力沉降标定；纯 PyTorch 运动树正运动学实时提供防劈叉与轮底离地间隙梯度，无需手写闭链逆解。
           </p>
           <div class="pipe">
             <div class="pipe-step"><strong data-i18n="pipe1_t">01 声明</strong><span data-i18n="pipe1_s">填写关节与电机参数</span></div>
@@ -423,48 +430,48 @@
 
         <div class="glass-card method-card">
           <span class="method-num">2</span>
-          <h3 data-i18n="m2_h3">半隐式世界模型 + 16 步想象梯度反传</h3>
+          <h3 data-i18n="m2_h3">双流并行世界模型 + 编译与 16 步想象反传</h3>
           <p data-i18n="m2_p">
-            512 并行环境配合 512×3 轻量世界模型预测广义加速度残差，通过 SO(3) 指数映射积分保证姿态正交性并叠加 DiffFK 轮心几何一致性约束；策略在 16 步（0.32 s）想象轨迹直接反传解析梯度，结合 CUDA Graph 采集更新，单卡仅占 3.6 GB 显存。
+            512 并行环境配合 512×3 轻量世界模型预测广义加速度残差，通过 SO(3) 指数映射积分与 DiffFK 轮心几何约束保持精度；v0.2 引入单卡双 CUDA 流重叠、torch.compile、BPTT 外侧批量目标预编码与扁平化 FlatAdam，单轮由 74.1 ms 提速至 24.3 ms（3.05×），显存保持 3.6 GB。
           </p>
           <div class="chips">
             <span class="chip" data-i18n="m2_c1">512 环境 · 512×3 WM</span>
-            <span class="chip" data-i18n="m2_c2">SO(3) 半隐式积分</span>
-            <span class="chip" data-i18n="m2_c3">16 步 BPTT</span>
-            <span class="chip" data-i18n="m2_c4">DiffFK 几何一致损失</span>
-            <span class="chip" data-i18n="m2_c5">CUDA Graph 零同步</span>
+            <span class="chip" data-i18n="m2_c2">双流并行 + CUDA Graph</span>
+            <span class="chip" data-i18n="m2_c3">torch.compile 加速</span>
+            <span class="chip" data-i18n="m2_c4">16 步想象 BPTT</span>
+            <span class="chip" data-i18n="m2_c5">单轮 24.3 ms · 3.6 GB</span>
           </div>
         </div>
 
         <div class="glass-card method-card">
           <span class="method-num">3</span>
-          <h3 data-i18n="m3_h3">高稳定性梯度优化与精确镜像对称</h3>
+          <h3 data-i18n="m3_h3">4 通道 HL-Gauss Critic 与训练稳态优化</h3>
           <p data-i18n="m3_p">
-            融合 MuonAdam 混合优化器、按腿部位置与轮速分组的梯度幅值裁剪（ActionLayout）、双 Critic 下界与输入梯度平滑、步间中位数伴随梯度裁剪及梯度尖峰门控，并引入矢状面精确左右镜像对称增强，有效抑制大跳与越障时的梯度爆炸和腿部抖动。
+            v0.2 升级为 4 通道 51-bin HL-Gauss 分布式 TwinCritic 与多尺度远期前瞻，结合扁平化 FlatAdam、MuonAdam（wd=0.1）权重衰减、5× 损失尖峰守卫、滑动窗口 EMA 权重平滑与矢状面镜像对称，减少训练后期波动并提升跳跃与越障稳定性。
           </p>
           <div class="chips">
-            <span class="chip" data-i18n="m3_c1">MuonAdam 混合优化</span>
-            <span class="chip" data-i18n="m3_c2">双 Critic + 梯度平滑</span>
-            <span class="chip" data-i18n="m3_c3">伴随裁剪 & 尖峰门控</span>
-            <span class="chip" data-i18n="m3_c4">ActionLayout 分组限幅</span>
+            <span class="chip" data-i18n="m3_c1">4 通道 HL-Gauss Critic</span>
+            <span class="chip" data-i18n="m3_c2">FlatAdam + MuonAdam</span>
+            <span class="chip" data-i18n="m3_c3">5× 损失尖峰守卫</span>
+            <span class="chip" data-i18n="m3_c4">滑窗 EMA 防退化</span>
             <span class="chip" data-i18n="m3_c5">矢状面精确镜像对称</span>
           </div>
         </div>
 
         <div class="glass-card method-card">
           <span class="method-num">4</span>
-          <h3 data-i18n="m4_h3">电机外特性建模、跨尺度地形与六维域随机化</h3>
+          <h3 data-i18n="m4_h3">默认扩展域随机化、40 cm 台阶与特技跟踪</h3>
           <p data-i18n="m4_p">
-            全流程集成四象限 PMSM 电机力矩-转速外特性限幅与按体型自动缩放的程序化越障地形（高台、坡道、飞坡、阶梯、两级台阶与横板），并在训练全程开启六维域随机化；策略仅依赖本体观测历史，训练完成即可一键导出 ONNX 与纯 C99 头文件。
+            集成四象限 PMSM 外特性与按体型缩放的越障地形，v0.2 新增纯指令直跳 40 cm 垂直台阶，并默认开启扩展仿真域随机化（新增扭转摩擦、软接触时间常数 solref[0]、转子惯量、关节阻尼与 0–16 ms 回合基准 + ±2 ms 逐控制步延迟抖动，环境参数向量 ξ 扩展至 12 维）；同时附带独立地形特技参考轨迹跟踪脚本，所有结果均在仿真中测得，暂未实机部署。
           </p>
           <div class="chips">
-            <span class="chip" data-i18n="m4_c1">地面摩擦 0.55–1.35</span>
-            <span class="chip" data-i18n="m4_c2">质量缩放 ±12%</span>
-            <span class="chip" data-i18n="m4_c3">质心偏移 ±1.5 厘米</span>
-            <span class="chip" data-i18n="m4_c4">电机 PD ±15%</span>
-            <span class="chip" data-i18n="m4_c5">控制延迟 0–8 毫秒</span>
-            <span class="chip" data-i18n="m4_c6">周期外力推搡</span>
-            <span class="chip" data-i18n="m4_c7">PMSM 四象限限幅</span>
+            <span class="chip" data-i18n="m4_c1">滑动 + 扭转摩擦 DR</span>
+            <span class="chip" data-i18n="m4_c2">软接触 solref[0] DR</span>
+            <span class="chip" data-i18n="m4_c3">惯量/阻尼/PD 随机化</span>
+            <span class="chip" data-i18n="m4_c4">0–16 ms ±2 ms 延迟抖动</span>
+            <span class="chip" data-i18n="m4_c5">40 cm 垂直台阶直跳</span>
+            <span class="chip" data-i18n="m4_c6">独立地形特技跟踪脚本</span>
+            <span class="chip" data-i18n="m4_c7">ONNX + C99 一键导出</span>
           </div>
         </div>
       </div>
@@ -473,8 +480,8 @@
       <div class="glass-card curve-card rv" id="resultsChartCard">
         <div class="curve-head">
           <div>
-            <h3 data-i18n="curve_h3">闭环严格通过率随训练时长变化曲线</h3>
-            <p data-i18n="curve_p">每 200 轮实测检查点 · 单卡 RTX 4090 · 25 项多能力闭环严格评测 · 虚线标记首次达到 25/25 时刻，图例标注上线权重耗时</p>
+            <h3 data-i18n="curve_h3">闭环严格通过率随训练时长变化曲线（v0.1 九款机型验证）</h3>
+            <p data-i18n="curve_p">每 200 轮实测检查点 · 单卡 RTX 4090 · v0.1 25 项多能力闭环评测 · 虚线标记首次达到 25/25 时刻，图例标注上线权重耗时（v0.2 提速测试基于华南虎单机型仿真）</p>
           </div>
           <div class="seg" id="curveFilterTabs" role="tablist" aria-label="Curve Filter">
             <button class="active" data-family="all" data-i18n="curve_all9">全部 9 款</button>
@@ -490,16 +497,16 @@
       <!-- 三项实测数据表 -->
       <div class="glass-card table-card rv">
         <div class="showcase-top" style="margin-bottom:0;">
-          <strong class="table-card-title" data-i18n="t1_title">九款轮腿参数与训练状态</strong>
-          <span class="chip muted" data-i18n="t1_chip">测试平台：单卡 RTX 4090 (24 GB) · MuJoCo-Warp</span>
+          <strong class="table-card-title" data-i18n="t1_title">九款轮腿参数与训练状态（v0.1 跨机型验证）</strong>
+          <span class="chip muted" data-i18n="t1_chip">测试平台：单卡 RTX 4090 (24 GB) · MuJoCo-Warp 仿真</span>
         </div>
         <div class="table-wrap" id="tableRobots"></div>
       </div>
 
       <div class="glass-card table-card rv" style="margin-top:18px;">
         <div class="showcase-top" style="margin-bottom:0;">
-          <strong class="table-card-title" data-i18n="t2_title">收敛速度消融对比</strong>
-          <span class="chip muted" data-i18n="t2_chip">华南虎轮腿 · 单卡 RTX 4090</span>
+          <strong class="table-card-title" data-i18n="t2_title">收敛速度消融对比（v0.1 vs v0.2）</strong>
+          <span class="chip muted" data-i18n="t2_chip">华南虎轮腿 · 单卡 RTX 4090 仿真</span>
         </div>
         <div class="table-wrap" id="tableAblation"></div>
       </div>
@@ -507,7 +514,7 @@
       <div class="glass-card table-card rv" style="margin-top:18px;">
         <div class="showcase-top" style="margin-bottom:0;">
           <strong class="table-card-title" data-i18n="t3_title">域随机化配置</strong>
-          <span class="chip muted" data-i18n="t3_chip">训练全程开启 · 六维域随机化</span>
+          <span class="chip muted" data-i18n="t3_chip">v0.2 默认开启 · 扩展仿真域随机化（华南虎 12 维 ξ · 可用 --no_deploy_dr 关闭扩展项）</span>
         </div>
         <div class="table-wrap" id="tableDr"></div>
       </div>
@@ -536,11 +543,11 @@
   <footer class="foot">
     <div class="wrap">
       <p style="margin:0 0 8px;">
-        <strong data-i18n="foot_title">RapidWM_WheelLeg_RL（世界模型开源框架）</strong> ·
+        <strong data-i18n="foot_title">RapidWM_WheelLeg_RL（世界模型开源框架 · v0.2）</strong> ·
         <a href="https://github.com/RadiantForever/RapidWM_WheelLeg_RL" data-i18n-repo-link target="_blank" rel="noopener" data-i18n="foot_repo">GitHub 开源主仓</a>
       </p>
       <p style="margin:0;" data-i18n="foot_thanks">
-        特别致谢：MuJoCo · MuJoCo Warp · BlinkMimic · SuperMimic · SuperMimic-wheelbipe · MimicNow · AnyMotion · Muon · 华南理工大学华南虎战队（wheeled-legged_RL）· RMInfantry · 复旦大学星云EGA战队（fudan_rl_wheel_leg）· 本末 TITA · 辽科大 COD · 妙动 Open-Beni · 逐际动力 TRON 1/2。
+        特别致谢：MuJoCo · MuJoCo Warp · BlinkMimic · SuperMimic · SuperMimic-wheelbipe · MimicNow · AnyMotion · Muon · FlashMimic · QMimic · PartyMimic · XMimic · XSoma · MimicDuo · 华南理工大学华南虎战队（wheeled-legged_RL）· RMInfantry · 复旦大学星云EGA战队（fudan_rl_wheel_leg）· 本末 TITA · 辽科大 COD · 妙动 Open-Beni · 逐际动力 TRON 1/2。所有指标与演示均在仿真环境测得，暂未部署到实体真机。
       </p>
       <div class="foot-stats">
         <div class="foot-map" aria-label="Visitor Map">
@@ -555,10 +562,10 @@
     </div>
   </footer>
 
-  <script src="js/i18n.js?v=20261231i18n"></script>
-  <script type="module" src="js/mujoco_live.js?v=20261231i18n"></script>
-  <script src="js/robots_data.js?v=20261231i18n"></script>
-  <script src="js/wasm_runtime.js?v=20261231i18n"></script>
-  <script src="js/app.js?v=20261231i18n"></script>
+  <script src="js/i18n.js?v=20270101v02"></script>
+  <script type="module" src="js/mujoco_live.js?v=20270101v02"></script>
+  <script src="js/robots_data.js?v=20270101v02"></script>
+  <script src="js/wasm_runtime.js?v=20270101v02"></script>
+  <script src="js/app.js?v=20270101v02"></script>
 </body>
 </html>

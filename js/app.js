@@ -321,8 +321,8 @@
   applyViewportMode();
   runtime.start();
 
-  // 4. 华南虎开源轮腿（SCUT）9 大分项演示 / 完整连播 / 九款 3×3 同框合集切换
-  let curVer = "ch";
+  // 4. 华南虎开源轮腿（SCUT）v0.2 新增能力与特技 / v0.1 9 大分项 / 完整连播 / 九款 3×3 同框合集切换
+  let curVer = "v02";
   let curCh = 0;
   function renderShowcase() {
     const v = DATA.showcaseVersions[curVer] || DATA.showcaseVersions.ch;
