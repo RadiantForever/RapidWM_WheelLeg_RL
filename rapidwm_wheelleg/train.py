@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import csv
 import json
 import os
 import time
 from collections import deque
 import copy
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 import mujoco
 import torch
@@ -17,13 +18,22 @@ import torch.nn as nn
 
 from .assets import compile_robot_xml
 from .buffer import ReplayBuffer
-from .command import CommandLib
+from .command import CommandLib, extended_jump_peak_range
 from .config import RobotConfig, TaskConfig, load_robot_config, load_task_config
 from .diff_fk import DiffFK
 from .env_cpu import CpuWheelEnv
 from .mdp import UniversalMDP, flatten_state, unflatten_state
 from .networks import POLICY_ARCHS, Critic, Policy, TwinCritic, WorldModel, actor_objective, expand_policy_obs_state_dict, gae_targets
-from .optim import ActionLayout, BoostCosineSchedule, GradSpikeGuard, MuonAdam, apply_grouped_grad_hook, clip_adjoint
+from .optim import (
+    ActionLayout,
+    BoostCosineSchedule,
+    FlatAdam,
+    GradSpikeGuard,
+    LossSpikeGuard,
+    MuonAdam,
+    apply_grouped_grad_hook,
+    clip_adjoint,
+)
 from .robot import ResetPoseTable, RobotTopology, calibrate_reset_table
 from .symmetry import WheelLegMirror
 from .terrain import ArenaTerrain, build_arena_xml_for_robot
@@ -77,6 +87,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--collect_steps", type=int, default=2)
     p.add_argument("--wm_window", type=int, default=8)
     p.add_argument("--wm_batches", type=int, default=4)
+    p.add_argument("--wm_batches_anneal_iter", type=int, default=0, help="Iter after which wm_batches anneals to wm_batches_late (0=off)")
+    p.add_argument("--wm_batches_late", type=int, default=2, help="Number of WM batches per iter after anneal iter")
     p.add_argument("--wm_batch", type=int, default=None)
     p.add_argument("--pi_batch", type=int, default=None)
     p.add_argument("--wm_hidden", type=str, default=None)
@@ -86,6 +98,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--lr_floor", type=float, default=0.05)
     p.add_argument("--action_noise", type=float, default=0.12)
     p.add_argument("--pi_ema", type=float, default=0.995)
+    p.add_argument("--ema_window", type=float, default=0.0, help="Sliding-window EMA factor (0=fixed --pi_ema, e.g. 0.077)")
+    p.add_argument("--muon_wd", type=float, default=0.1, help="Decoupled Muon weight decay (0.0 disables)")
+    p.add_argument("--wm_guard", type=float, default=5.0, help="WM loss spike skip multiplier over EMA (0 disables)")
+    p.add_argument("--v_guard", type=float, default=5.0, help="Critic loss spike skip multiplier over EMA (0 disables)")
+    p.add_argument("--lr_end_early", type=int, default=0, help="Finish cosine LR decay this many iters early (e.g. 120)")
+    p.add_argument("--ema_copyback_iter", type=int, default=0, help="Copy pi_ema back into pi once at this iter (0 disables)")
+    p.add_argument("--stagger_reset", action="store_true", help="Randomize per-env max_episode_steps on reset to stagger truncations")
+    p.add_argument("--deploy_dr", action="store_true", default=True, help="Enable extended domain randomization (default: on; adds torsion/solref/armature/damping + per-step delay jitter)")
+    p.add_argument("--no_deploy_dr", action="store_false", dest="deploy_dr", help="Disable extended domain randomization and use base DR only")
     p.add_argument("--critic_epochs", type=int, default=4)
     p.add_argument("--critic_minibatches", type=int, default=4)
     p.add_argument("--fail_penalty", type=float, default=1.5)
@@ -95,9 +116,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--wstream_worlds", type=int, default=1024)
     p.add_argument("--no_muon", action="store_true", help="Force AdamW instead of MuonAdam")
     p.add_argument("--no_compile", action="store_true", help="Disable torch.compile")
+    p.add_argument("--no_overlap", action="store_true", help="Disable single-GPU dual-stream sim/train overlap")
     p.add_argument("--reset_schedule", action="store_true", help="Warm-start weights from --resume with fresh LR schedule & iter=0")
     p.add_argument("--symmetric", action="store_true", help="Exact sagittal-plane reflection equivariance")
+    p.add_argument("--compile_policy", action="store_true", help="Compile policy forward via torch.compile inside BPTT")
+    p.add_argument("--critic_ahead", type=str, default="", help="Multi-horizon critic lookahead frame offsets (e.g. 10,20,40 for 0.2/0.4/0.8s)")
     p.add_argument("--twin_critic", action="store_true", help="TwinCritic (min for actor, Polyak target mean for GAE)")
+    p.add_argument("--critic_channels", type=int, default=1, choices=[1, 4], help="Per-channel value decomposition (1=scalar, 4=loco/att/air/reg)")
+    p.add_argument("--critic_bins", type=int, default=0, help="HL-Gauss distributional critic bins per channel (0=MSE, e.g. 51)")
     p.add_argument("--critic_smoothness", type=float, default=0.0, help="TwinCritic input-gradient smoothness weight (e.g. 1e-3)")
     p.add_argument("--critic_tau", type=float, default=0.005, help="Polyak EMA rate for target TwinCritic")
     p.add_argument("--adjoint_clip", type=float, default=0.0, help="Per-sample median adjoint clip between H steps (e.g. 3.0)")
@@ -139,18 +165,41 @@ def _mask_nonfinite_grads(module: nn.Module, ok: torch.Tensor) -> None:
 
 
 @torch.no_grad()
-def _ema_step(ema_model: nn.Module, src_model: nn.Module, decay: float, ok: torch.Tensor | None = None) -> None:
+def _ema_step(ema_model: nn.Module, src_model: nn.Module, decay: float | torch.Tensor, ok: torch.Tensor | None = None) -> None:
+    one_m = 1.0 - decay
     for p_e, p_s in zip(ema_model.parameters(), src_model.parameters()):
-        upd = p_e * decay + p_s.detach() * (1.0 - decay)
+        upd = p_e * decay + p_s.detach() * one_m
         p_e.copy_(torch.where(ok, upd, p_e) if ok is not None else upd)
     for b_e, b_s in zip(ema_model.buffers(), src_model.buffers()):
         b_e.copy_(torch.where(ok, b_s, b_e) if ok is not None else b_s)
+
+
+def _clone_to_cpu(obj):
+    if isinstance(obj, torch.Tensor):
+        return obj.detach().cpu()
+    if isinstance(obj, dict):
+        return {k: _clone_to_cpu(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_clone_to_cpu(v) for v in obj]
+    if isinstance(obj, tuple):
+        return tuple(_clone_to_cpu(v) for v in obj)
+    return obj
 
 
 def _save_ckpt(path: str, payload: dict) -> None:
     tmp = path + ".tmp"
     torch.save(payload, tmp)
     os.replace(tmp, path)
+
+
+@torch.no_grad()
+def _copy_module_state(dst: nn.Module, src: nn.Module) -> None:
+    dst_p, src_p = list(dst.parameters()), list(src.parameters())
+    if dst_p:
+        torch._foreach_copy_(dst_p, [p.detach() for p in src_p])
+    dst_b, src_b = list(dst.buffers()), list(src.buffers())
+    if dst_b:
+        torch._foreach_copy_(dst_b, src_b)
 
 
 class _GraphedRunner:
@@ -193,11 +242,12 @@ class _GraphedRunner:
 class _CollectGraphed:
     """将完整采集步（策略推理 + 多子步 Warp 仿真 + 缓冲区写入 + 掩码重置）捕获进单个 CUDA Graph。"""
 
-    def __init__(self, env, step_fn, enabled: bool, pool=None):
+    def __init__(self, env, step_fn, enabled: bool, pool=None, stream: torch.cuda.Stream | None = None):
         self.env = env
         self.step_fn = step_fn
         self.enabled = bool(enabled and getattr(env, "_has_masked_reset", False))
         self.pool = pool
+        self.stream = stream
         self.calls = 0
         self.graph: torch.cuda.CUDAGraph | None = None
         self.wp_graph = None
@@ -206,6 +256,9 @@ class _CollectGraphed:
     def __call__(self):
         self.calls += 1
         if not self.enabled or self.calls <= 3:
+            if self.stream is not None:
+                with torch.cuda.stream(self.stream):
+                    return self.step_fn()
             return self.step_fn()
         if self.graph is None:
             import warp as wp
@@ -215,7 +268,10 @@ class _CollectGraphed:
             self.graph = torch.cuda.CUDAGraph()
             self.env.set_external_capture(True)
             try:
-                with torch.cuda.graph(self.graph, pool=self.pool, capture_error_mode="thread_local"):
+                cap_kw = dict(pool=self.pool, capture_error_mode="thread_local")
+                if self.stream is not None:
+                    cap_kw["stream"] = self.stream
+                with torch.cuda.graph(self.graph, **cap_kw):
                     ws = wp.stream_from_torch(torch.cuda.current_stream())
                     with wp.ScopedStream(ws, sync_enter=False, sync_exit=False):
                         wp.capture_begin(stream=ws, external=True)
@@ -226,9 +282,17 @@ class _CollectGraphed:
             finally:
                 self.env.set_external_capture(False)
             torch.cuda.synchronize()
-            self.graph.replay()
+            if self.stream is not None:
+                with torch.cuda.stream(self.stream):
+                    self.graph.replay()
+            else:
+                self.graph.replay()
             return self.out
-        self.graph.replay()
+        if self.stream is not None:
+            with torch.cuda.stream(self.stream):
+                self.graph.replay()
+        else:
+            self.graph.replay()
         return self.out
 
 
@@ -265,6 +329,7 @@ def _build_env(
         air_reset_tilt_rad=task_cfg.air_reset_tilt_rad,
         fall_reset_prob=task_cfg.fall_reset_prob,
         recovery_mode=task_cfg.recovery_mode,
+        stagger_reset=bool(getattr(args, "stagger_reset", False)),
     )
     if backend == "warp":
         from .env_warp import WarpWheelEnv
@@ -293,16 +358,30 @@ def _build_cmd_and_terrain(
             z_stand=reset_table.z_stand,
             wheel_radius=robot_cfg.wheel_radius,
         )
-        if task_cfg.terrain_mode == "all":
+        if task_cfg.terrain_mode in ("all", "step40"):
+            if task_cfg.terrain_mode == "step40":
+                pk_rng = (0.56, 0.78)
+                air_st = 16
+                h_land_v = reset_table.z_stand
+                h_land_hi = reset_table.z_stand
+                peak_hi_std = jcfg["peak_range"][1]
+            else:
+                pk_rng = extended_jump_peak_range(reset_table.z_stand, jcfg["peak_range"])
+                air_st = jcfg.get("air_steps", 16)
+                h_land_v = jcfg["h_land"]
+                h_land_hi = reset_table.z_stand
+                peak_hi_std = jcfg["peak_range"][1]
             cmd = CommandLib.random_all_in_one(
                 device=dev,
                 lin_vel_x=robot_cfg.commands.vx_range,
                 ang_vel_z=robot_cfg.commands.wz_range,
                 height=robot_cfg.commands.height_range,
                 h_crouch=jcfg["h_crouch"],
-                h_land=jcfg["h_land"],
-                jump_peak_range=jcfg["peak_range"],
-                air_steps=jcfg.get("air_steps", 16),
+                h_land=h_land_v,
+                h_land_hi=h_land_hi,
+                peak_hi_std=peak_hi_std,
+                jump_peak_range=pk_rng,
+                air_steps=air_st,
                 control_dt=robot_cfg.sim.control_dt,
                 seed=seed,
                 drill_mode=task_cfg.obstacle_drill,
@@ -347,6 +426,8 @@ def train(args: argparse.Namespace) -> dict[str, float]:
     amp_dtype = torch.bfloat16 if (args.amp == "bf16" and dev.type == "cuda") else None
 
     robot_cfg = load_robot_config(args.robot)
+    if getattr(args, "deploy_dr", False) and not args.no_dr:
+        robot_cfg = replace(robot_cfg, dr=robot_cfg.dr.with_deploy_dr())
     task_cfg = load_task_config(args.task)
     num_envs = int(args.num_envs or robot_cfg.train_defaults.num_envs)
     buffer_steps = int(args.buffer_steps or robot_cfg.train_defaults.buffer_steps)
@@ -388,9 +469,37 @@ def train(args: argparse.Namespace) -> dict[str, float]:
         pi.set_symmetric(mirror)
         pi_ema.set_symmetric(mirror)
     pi_ema.load_state_dict(pi.state_dict())
-    critic_in_dim = mdp.inv_dim + mdp.critic_extra_dim + goal_dim
-    if args.twin_critic:
-        critic = TwinCritic(critic_in_dim, smoothness=args.critic_smoothness).to(dev)
+    vmax = mdp.max_step_reward / (1.0 - args.gamma)
+    critic_ch = int(args.critic_channels)
+    critic_bins = int(args.critic_bins)
+    critic_ahead = tuple(int(x) for x in args.critic_ahead.split(",") if x.strip())
+    critic_ahead_dim = len(critic_ahead) * cmd.cmd_dim
+
+    def _critic_extra_goal(f_idx: torch.Tensor) -> torch.Tensor | None:
+        if not critic_ahead:
+            return None
+        cend = cmd.clip_end[cmd.clip_id[f_idx]]
+        return torch.cat([cmd.cmd_at(torch.minimum(f_idx + off, cend)) for off in critic_ahead], dim=-1)
+
+    critic_in_dim = mdp.inv_dim + mdp.critic_extra_dim + goal_dim + critic_ahead_dim
+    use_twin = bool(args.twin_critic or critic_ch > 1 or critic_bins > 1)
+    if use_twin:
+        if critic_ch == 4:
+            ch_bounds = (
+                (-0.35 * vmax, 0.95 * vmax),
+                (-0.60 * vmax, 0.65 * vmax),
+                (-0.15 * vmax, 1.50 * vmax),
+                (-0.65 * vmax, 0.15 * vmax),
+            )
+        else:
+            ch_bounds = ((-0.50 * vmax, 1.30 * vmax),)
+        critic = TwinCritic(
+            critic_in_dim,
+            smoothness=args.critic_smoothness,
+            num_channels=critic_ch,
+            dist_bins=critic_bins,
+            channel_bounds=ch_bounds,
+        ).to(dev)
         target_critic = copy.deepcopy(critic).requires_grad_(False)
     else:
         critic = Critic(critic_in_dim).to(dev)
@@ -400,22 +509,43 @@ def train(args: argparse.Namespace) -> dict[str, float]:
     use_wm_cg = bool(dev.type == "cuda" and not args.no_cuda_graph and args.archive_levels == 0)
     use_compile = bool(dev.type == "cuda" and not args.no_compile)
     use_muon = not args.no_muon
+    if use_compile:
+        # 避免多批次形状/requires_grad 组合在 rotations.mm3 等共用小函数上触发 Dynamo 8 次重编译上限
+        torch._dynamo.config.cache_size_limit = max(int(getattr(torch._dynamo.config, "cache_size_limit", 8)), 64)
 
-    pi_c = pi
+    pi_c = _maybe_compile(pi, use_compile and bool(args.compile_policy), disable_cudagraphs=True)
+    pi_enc_c = _maybe_compile(
+        lambda g_seq: pi.encode_batch(g_seq, amp_dtype=amp_dtype),
+        use_compile and bool(args.compile_policy),
+        disable_cudagraphs=True,
+    )
+    pi_dec_c = _maybe_compile(
+        lambda oh, z_t: pi.decode_from_z(oh, z_t, amp_dtype=amp_dtype),
+        use_compile and bool(args.compile_policy),
+        disable_cudagraphs=True,
+    )
     pi_ema_c = pi_ema
     wm_step_c = _maybe_compile(
         lambda p, R, v, w, q, qd, a, ap, xn: mdp.sanitize(wm.step((p, R, v, w, q, qd), a, ap, xn, amp_dtype=amp_dtype, terrain=terrain)),
         use_compile,
         disable_cudagraphs=True,
     )
+    wm_step_raw_c = _maybe_compile(
+        lambda p, R, v, w, q, qd, a, ap, xn: wm.step((p, R, v, w, q, qd), a, ap, xn, amp_dtype=amp_dtype, terrain=terrain),
+        use_compile,
+        disable_cudagraphs=True,
+    )
 
-    opt_wm = MuonAdam(wm, [wm.net], lr=args.lr, betas=(0.9, 0.999), fused=True, capturable=use_wm_cg, use_muon=use_muon)
-    opt_pi = MuonAdam(pi, [pi.enc, pi.dec], lr=args.lr * args.pi_lr_mult, betas=(0.9, 0.95), fused=True, capturable=use_cg, use_muon=use_muon)
-    v_lr_t = torch.tensor(float(args.lr), device=dev) if use_cg else float(args.lr)
-    opt_v = torch.optim.Adam(critic.parameters(), lr=v_lr_t, fused=(dev.type == "cuda"), capturable=use_cg)
+    muon_wd = float(getattr(args, "muon_wd", 0.0))
+    opt_wm = MuonAdam(wm, [wm.net], lr=args.lr, betas=(0.9, 0.999), fused=True, capturable=use_wm_cg, use_muon=use_muon, weight_decay=muon_wd)
+    opt_pi = MuonAdam(pi, [pi.enc, pi.dec], lr=args.lr * args.pi_lr_mult, betas=(0.9, 0.95), fused=True, capturable=use_cg, use_muon=use_muon, weight_decay=muon_wd)
+    opt_v = FlatAdam(critic.parameters(), lr=float(args.lr), betas=(0.9, 0.999))
+    wm_guard = LossSpikeGuard(mult=float(getattr(args, "wm_guard", 0.0)), device=dev) if float(getattr(args, "wm_guard", 0.0)) > 0.0 else None
+    v_guard = LossSpikeGuard(mult=float(getattr(args, "v_guard", 0.0)), device=dev) if float(getattr(args, "v_guard", 0.0)) > 0.0 else None
 
-    sched_wm = BoostCosineSchedule(args.lr, args.iterations, boost_factor=args.boost_factor, boost_hold=args.boost_hold, lr_floor=args.lr_floor)
-    sched_pi = BoostCosineSchedule(args.lr * args.pi_lr_mult, args.iterations, boost_factor=args.boost_factor, boost_hold=args.boost_hold, lr_floor=args.lr_floor)
+    lr_end_early = max(0, int(getattr(args, "lr_end_early", 0)))
+    sched_wm = BoostCosineSchedule(args.lr, args.iterations, boost_factor=args.boost_factor, boost_hold=args.boost_hold, lr_floor=args.lr_floor, end_early=lr_end_early)
+    sched_pi = BoostCosineSchedule(args.lr * args.pi_lr_mult, args.iterations, boost_factor=args.boost_factor, boost_hold=args.boost_hold, lr_floor=args.lr_floor, end_early=lr_end_early)
     action_layout = ActionLayout(
         pos_idx=tuple(range(topo.n_leg)),
         vel_idx=tuple(range(topo.n_leg, topo.na)),
@@ -442,7 +572,6 @@ def train(args: argparse.Namespace) -> dict[str, float]:
         torch.full((topo.nj,), 3e-3, device=dev),
         torch.full((topo.nj,), 5e-2, device=dev),
     ))
-    vmax = mdp.max_step_reward / (1.0 - args.gamma)
 
     start_iter = 0
     best_score = -1e9
@@ -464,22 +593,17 @@ def train(args: argparse.Namespace) -> dict[str, float]:
                     opt_wm.load_state_dict(ck["opt_wm"])
                 if ck["opt_pi"].get("using_muon") == opt_pi.using_muon:
                     opt_pi.load_state_dict(ck["opt_pi"])
-                v_lrs = [g["lr"] for g in opt_v.param_groups]
                 opt_v.load_state_dict(ck["opt_v"])
-                if use_cg:
-                    for g, lr_t in zip(opt_v.param_groups, v_lrs):
-                        lr_t.fill_(float(g["lr"]))
-                        g["lr"] = lr_t
             start_iter = int(ck.get("iteration", 0))
             best_score = float(ck.get("best_score", -1e9))
 
-    # 编译纯张量核函数（启用外层 CUDA Graph 捕获时禁用嵌套 Triton cudagraphs）
+    # 编译纯张量核函数：WM 滚动复用单步编译核 wm_step_raw_c（大幅压缩冷编译耗时，并配合外层 CUDA Graph 消除调度开销）
     def _wm_rollout_fn(s_w, a_w, ap0, xi_w):
         S_hat = unflatten_state(s_w[:, 0], topo.nj)
         ap = ap0
         preds = []
         for j in range(args.wm_window):
-            S_hat = wm.step(S_hat, a_w[:, j], ap, normalize_xi(xi_w[:, j]), amp_dtype=amp_dtype, terrain=terrain)
+            S_hat = wm_step_raw_c(*S_hat, a_w[:, j], ap, normalize_xi(xi_w[:, j]))
             ap = a_w[:, j]
             preds.append(S_hat)
         return tuple(torch.stack([P[k] for P in preds], dim=1) for k in range(6))
@@ -499,14 +623,35 @@ def train(args: argparse.Namespace) -> dict[str, float]:
         e_last = (err[:, -1].detach() * m_last).sum() / m_last.sum().clamp(min=1.0)
         return loss, e_last
 
-    wm_rollout_c = _maybe_compile(_wm_rollout_fn, use_compile, disable_cudagraphs=use_wm_cg)
+    def _bptt_terms_fn(p_f, R_f, v_f, w_f, q_f, qd_f, f_flat, a_flat, ap_flat, ap2_flat, ar_flat):
+        S_flat = (p_f, R_f, v_f, w_f, q_f, qd_f)
+        if critic_ch == 4:
+            r_step, r_ch = mdp.reward(S_flat, f_flat, a_flat, ap_flat, include_term=False, a_prev2=ap2_flat, channels=True)
+        else:
+            r_step = mdp.reward(S_flat, f_flat, a_flat, ap_flat, include_term=False, a_prev2=ap2_flat)
+            r_ch = r_step
+        d_soft = mdp.soft_termination(S_flat)
+        a_pen = 0.1 * (ar_flat - a_flat).pow(2).sum(dim=-1) * robot_cfg.sim.control_dt
+        if args.clearance_barrier > 0.0:
+            barrier = mdp.actor_clearance_barrier(S_flat, margin=args.clearance_margin, weight=args.clearance_barrier)
+            r_opt = r_step - args.fail_penalty * d_soft - a_pen - barrier
+        else:
+            r_opt = r_step - args.fail_penalty * d_soft - a_pen
+        return r_step, r_ch, d_soft, r_opt
+
+    wm_rollout_c = _wm_rollout_fn
     wm_err_c = _maybe_compile(_wm_err_fn, use_compile, disable_cudagraphs=use_wm_cg)
+    bptt_terms_c = _maybe_compile(_bptt_terms_fn, use_compile, disable_cudagraphs=use_cg)
     gae_c = _maybe_compile(lambda V, r, d: gae_targets(V, r, d, args.gamma, args.lam), use_compile, disable_cudagraphs=use_cg)
     critic_loss_c = _maybe_compile(lambda X, Y: critic.loss(X, Y, amp_dtype=amp_dtype), use_compile, disable_cudagraphs=use_cg)
 
-    # 采集与可选 CUDA Graph 的静态缓冲区（0 维张量 trust_scale 可在捕获图内实时更新）
+    # 采集与可选 CUDA Graph 的静态缓冲区（0 维张量 trust_scale / ema_decay 可在捕获图内实时更新）
     obs_ring = env.observe().unsqueeze(1).repeat(1, args.hist, 1)
     trust_scale_t = torch.ones((), dtype=torch.float32, device=dev)
+    ema_decay_t = torch.tensor(float(args.pi_ema), dtype=torch.float32, device=dev)
+    critic_tau_t = torch.tensor(float(args.critic_tau), dtype=torch.float32, device=dev)
+    zero_f_t = torch.zeros((), dtype=torch.float32, device=dev)
+    horizon_steps_ar = torch.arange(args.horizon + 1, dtype=torch.long, device=dev).unsqueeze(1)
 
     # 可选世界模型推演流（wstream）：低成本提供长时域想象起始状态
     ws_enabled = float(args.wstream_frac) > 0.0
@@ -565,7 +710,7 @@ def train(args: argparse.Namespace) -> dict[str, float]:
         g = cmd.goal(env.f, args.goal_frames)
         pi.obs_norm.update(obs_ring[:, -1])
         pi.goal_norm.update(g)
-        raw_noise = args.action_noise * torch.randn(num_envs, topo.na, device=dev)
+        raw_noise = float(args.action_noise) * torch.randn(num_envs, topo.na, device=dev)
         a_use = pi_c(obs_ring, g, amp_dtype=amp_dtype) + torch.where(noise_env_mask, raw_noise, 0.0)
         a_use = torch.clamp(a_use, -robot_cfg.commands.action_clip, robot_cfg.commands.action_clip)
 
@@ -591,7 +736,102 @@ def train(args: argparse.Namespace) -> dict[str, float]:
         return out["r"].mean(), out["term"].float().mean()
 
     cg_pool = torch.cuda.graph_pool_handle() if (use_cg or use_wm_cg) else None
-    collect_runner = _CollectGraphed(env, _collect_one_core, enabled=(use_cg and backend == "warp"), pool=None)
+    use_overlap = bool(use_cg and backend == "warp" and not args.no_overlap and args.collect_steps >= 1 and getattr(env, "_has_masked_reset", False))
+    sim_stream = torch.cuda.Stream(device=dev) if use_overlap else None
+    ev_sim_done = torch.cuda.Event() if use_overlap else None
+    ev_commit_done = torch.cuda.Event() if use_overlap else None
+
+    if use_overlap:
+        K_col = int(args.collect_steps)
+        pi_collect = copy.deepcopy(pi).requires_grad_(False)
+        stage = {
+            "s": torch.zeros(K_col, num_envs, mdp.state_dim, dtype=torch.float32, device=dev),
+            "s1": torch.zeros(K_col, num_envs, mdp.state_dim, dtype=torch.float32, device=dev),
+            "a": torch.zeros(K_col, num_envs, topo.na, dtype=torch.float32, device=dev),
+            "a_prev": torch.zeros(K_col, num_envs, topo.na, dtype=torch.float32, device=dev),
+            "r": torch.zeros(K_col, num_envs, dtype=torch.float32, device=dev),
+            "term": torch.zeros(K_col, num_envs, dtype=torch.bool, device=dev),
+            "done": torch.zeros(K_col, num_envs, dtype=torch.bool, device=dev),
+            "f": torch.zeros(K_col, num_envs, dtype=torch.long, device=dev),
+            "xi": torch.zeros(K_col, num_envs, env.xi_layout.dim, dtype=torch.float32, device=dev),
+            "obs_last": torch.zeros(K_col, num_envs, mdp.obs_dim, dtype=torch.float32, device=dev),
+            "g_last": torch.zeros(K_col, num_envs, goal_dim, dtype=torch.float32, device=dev),
+        }
+
+        @torch.no_grad()
+        def _sim_collect_batch():
+            # 仅访问 sim_stream 独占状态（env / obs_ring / pi_collect / stage），与主训练流零数据竞争
+            for k in range(K_col):
+                g = cmd.goal(env.f, args.goal_frames)
+                stage["obs_last"][k].copy_(obs_ring[:, -1])
+                stage["g_last"][k].copy_(g)
+                raw_noise = float(args.action_noise) * torch.randn(num_envs, topo.na, device=dev)
+                a_use = pi_collect(obs_ring, g, amp_dtype=amp_dtype) + torch.where(noise_env_mask, raw_noise, 0.0)
+                a_use = torch.clamp(a_use, -robot_cfg.commands.action_clip, robot_cfg.commands.action_clip)
+
+                out = env.step_core(a_use)
+                s_ok = torch.isfinite(out["s"]).all(dim=-1)
+                s1_ok = torch.isfinite(out["s1"]).all(dim=-1) & s_ok
+                out["s"] = torch.nan_to_num(out["s"], nan=0.0, posinf=0.0, neginf=0.0)
+                out["s1"] = torch.where(s1_ok.unsqueeze(-1), torch.nan_to_num(out["s1"], nan=0.0, posinf=0.0, neginf=0.0), out["s"])
+                out["r"] = torch.nan_to_num(out["r"], nan=0.0, posinf=0.0, neginf=0.0)
+                out["term"] = out["term"] | (~s1_ok)
+                out["done"] = out["done"] | (~s1_ok)
+
+                stage["s"][k].copy_(out["s"])
+                stage["s1"][k].copy_(out["s1"])
+                stage["a"][k].copy_(out["a"])
+                stage["a_prev"][k].copy_(out["a_prev"])
+                stage["r"][k].copy_(out["r"])
+                stage["term"][k].copy_(out["term"])
+                stage["done"][k].copy_(out["done"])
+                stage["f"][k].copy_(out["f"])
+                stage["xi"][k].copy_(out["xi"])
+
+                out = env.step_tail_masked(out)
+                o_next = env.observe()
+                done_b = out["done"].view(num_envs, 1, 1)
+                obs_ring.copy_(torch.where(done_b, o_next.unsqueeze(1).expand_as(obs_ring), torch.cat((obs_ring[:, 1:], o_next.unsqueeze(1)), dim=1)))
+
+        @torch.no_grad()
+        def _commit_staged_batch():
+            for k in range(K_col):
+                pi.obs_norm.update(stage["obs_last"][k])
+                pi.goal_norm.update(stage["g_last"][k])
+                step_k = {
+                    "s": stage["s"][k],
+                    "s1": stage["s1"][k],
+                    "a": stage["a"][k],
+                    "a_prev": stage["a_prev"][k],
+                    "r": stage["r"][k],
+                    "done": stage["done"][k],
+                    "term": stage["term"][k],
+                    "f": stage["f"][k],
+                    "xi": stage["xi"][k],
+                }
+                buf.add_device(step_k)
+                S0 = unflatten_state(step_k["s"], topo.nj)
+                S1 = unflatten_state(step_k["s1"], topo.nj)
+                wm.in_norm.update(wm.inputs(S0, step_k["a"], step_k["a_prev"], normalize_xi(step_k["xi"]), terrain=terrain))
+                wm.out_norm.update(wm.targets(S0, S1))
+                wm.inc_norm.update(WorldModel.increments(S0, S1))
+            _copy_module_state(pi_collect, pi)
+            return stage["r"].mean(), stage["term"].float().mean()
+
+        collect_batch_runner = _CollectGraphed(env, _sim_collect_batch, enabled=True, pool=None, stream=sim_stream)
+        collect_runner = None
+    else:
+        pi_collect = None
+        collect_batch_runner = None
+        collect_runner = _CollectGraphed(env, _collect_one_core, enabled=(use_cg and backend == "warp"), pool=None)
+
+    # 独立静态日志标量缓冲（不进入共享 CUDA Graph scratch pool，避免图间显存复用覆盖指标）
+    m_wm_l = torch.zeros((), device=dev)
+    m_wm_e = torch.zeros((), device=dev)
+    m_pi_l = torch.zeros((), device=dev)
+    m_v_l = torch.zeros((), device=dev)
+    m_imag_r = torch.zeros((), device=dev)
+    m_surv = torch.ones((), device=dev)
 
     def _wm_update_step():
         w = buf.sample_windows(wm_batch, args.wm_window)
@@ -600,10 +840,12 @@ def train(args: argparse.Namespace) -> dict[str, float]:
         opt_wm.zero_grad(set_to_none=True)
         loss_wm.backward()
         gn_wm = nn.utils.clip_grad_norm_(wm.parameters(), 1.0)
-        ok_wm = torch.isfinite(gn_wm) & torch.isfinite(loss_wm)
+        ok_wm = wm_guard.check_and_update(loss_wm, gn_wm) if wm_guard is not None else (torch.isfinite(gn_wm) & torch.isfinite(loss_wm))
         _mask_nonfinite_grads(wm, ok_wm)
         opt_wm.step(ok=ok_wm)
-        return loss_wm.detach(), e_last
+        m_wm_l.copy_(loss_wm.detach())
+        m_wm_e.copy_(e_last.detach())
+        return m_wm_l, m_wm_e
 
     def _policy_update_step():
         B_sz = pi_batch
@@ -633,47 +875,54 @@ def train(args: argparse.Namespace) -> dict[str, float]:
 
         _set_requires_grad(wm, False)
         _set_requires_grad(critic, False)
-        g0 = cmd.goal(f_cur, args.goal_frames)
-        clip_end = cmd.clip_end[cmd.clip_id[f_cur]]
-        S0_det, g_cur = S_cur, g0
-        Ss, As, As_raw, Aps, Fs, Gs = [], [], [], [], [], []
+        H_len = args.horizon
+        clip_end = cmd.clip_end[cmd.clip_id[s0_f]]
+        # BPTT 循环外侧一次性批量生成未来 H+1 步目标并单次批前向预编码 Z_all = pi.encode_batch(G[:H])
+        F_all = torch.minimum(s0_f.unsqueeze(0) + horizon_steps_ar, clip_end.unsqueeze(0))
+        G_all = cmd.goal(F_all.flatten(), args.goal_frames).view(H_len + 1, B_sz, -1)
+        Z_all = pi_enc_c(G_all[:H_len])
+        S0_det = S_cur
+        Ss, As, As_raw, Aps = [], [], [], []
 
-        for t_step in range(args.horizon):
+        for t_step in range(H_len):
             if t_step > 0 and args.adjoint_clip > 0.0:
                 clipped = clip_adjoint(args.adjoint_clip, *S_cur, o_hist, ap_cur)
                 S_cur, o_hist, ap_cur = tuple(clipped[:6]), clipped[6], clipped[7]
-            a_raw = pi_c(o_hist, g_cur, amp_dtype=amp_dtype)
+            a_raw = pi_dec_c(o_hist, Z_all[t_step])
             a_cl = torch.clamp(a_raw, -robot_cfg.commands.action_clip, robot_cfg.commands.action_clip)
             a_hook = apply_grouped_grad_hook(a_cl, action_layout, trust_scale=trust_scale_t)
             S_next = wm_step_c(*S_cur, a_hook, ap_cur, xi_n)
-            f_next = torch.minimum(f_cur + 1, clip_end)
             o_next = mdp.obs(S_next, a_hook)
             if not args.no_dr:
                 o_next = mdp.add_noise(o_next)
             o_hist = torch.cat((o_hist[:, 1:], o_next.unsqueeze(1)), dim=1)
-            g_next = cmd.goal(f_next, args.goal_frames)
-            Aps.append(ap_cur); Ss.append(S_next); As.append(a_hook); As_raw.append(a_raw); Fs.append(f_next); Gs.append(g_next)
-            S_cur, ap_cur, f_cur, g_cur = S_next, a_hook, f_next, g_next
+            Aps.append(ap_cur); Ss.append(S_next); As.append(a_hook); As_raw.append(a_raw)
+            S_cur, ap_cur = S_next, a_hook
 
-        H_len = args.horizon
+        f_cur = F_all[-1]
+        g_cur = G_all[-1]
         S_flat = tuple(torch.stack([St[k] for St in Ss], dim=0).flatten(0, 1) for k in range(6))
-        f_flat = torch.stack(Fs, dim=0).flatten(0, 1)
+        f_flat = F_all[1:].flatten()
         a_flat = torch.stack(As, dim=0).flatten(0, 1)
         ar_flat = torch.stack(As_raw, dim=0).flatten(0, 1)
         ap_flat = torch.stack(Aps, dim=0).flatten(0, 1)
         ap2_flat = torch.stack([ap2_init, *Aps[:-1]], dim=0).flatten(0, 1)
 
-        r_step = mdp.reward(S_flat, f_flat, a_flat, ap_flat, include_term=False, a_prev2=ap2_flat).view(H_len, B_sz)
-        d_soft = mdp.soft_termination(S_flat).view(H_len, B_sz)
-        a_pen = 0.1 * (ar_flat - a_flat).pow(2).sum(dim=-1).view(H_len, B_sz) * robot_cfg.sim.control_dt
-        barrier = (
-            mdp.actor_clearance_barrier(S_flat, margin=args.clearance_margin, weight=args.clearance_barrier).view(H_len, B_sz)
-            if args.clearance_barrier > 0.0
-            else 0.0
+        r_step_f, r_ch_f, d_soft_f, r_opt_f = bptt_terms_c(
+            *S_flat, f_flat, a_flat, ap_flat, ap2_flat, ar_flat
         )
-        r_opt = r_step - args.fail_penalty * d_soft - a_pen - barrier
+        r_step = r_step_f.view(H_len, B_sz)
+        r_ch = r_ch_f.view(H_len, B_sz, critic_ch) if critic_ch > 1 else r_step
+        d_soft = d_soft_f.view(H_len, B_sz)
+        r_opt = r_opt_f.view(H_len, B_sz)
 
-        v_boot = critic.actor_value(torch.cat((mdp.critic_features(S_cur, f_cur, xi_n), g_cur), dim=-1), amp_dtype=amp_dtype).clamp(max=vmax)
+        c_ext = _critic_extra_goal(f_cur)
+        c_in_boot = (
+            torch.cat((mdp.critic_features(S_cur, f_cur, xi_n), g_cur, c_ext), dim=-1)
+            if c_ext is not None
+            else torch.cat((mdp.critic_features(S_cur, f_cur, xi_n), g_cur), dim=-1)
+        )
+        v_boot = critic.actor_value(c_in_boot, amp_dtype=amp_dtype).clamp(max=vmax)
         J_val, c_t, c_end = actor_objective(r_opt, d_soft, v_boot, args.gamma, boot_coef=1.0)
         loss_pi = -J_val.mean()
 
@@ -686,30 +935,39 @@ def train(args: argparse.Namespace) -> dict[str, float]:
             spike_guard.apply(pi.parameters(), gn, ok)
         _mask_nonfinite_grads(pi, ok)
         opt_pi.step(ok=ok)
-        _ema_step(pi_ema, pi, args.pi_ema, ok=ok)
+        _ema_step(pi_ema, pi, ema_decay_t, ok=ok)
 
         _set_requires_grad(wm, True)
         _set_requires_grad(critic, True)
 
+        v_loss_t = torch.zeros((), device=dev)
         with torch.no_grad():
             S_all = tuple(
                 torch.cat((S0_det[k].unsqueeze(0), torch.stack([St[k].detach() for St in Ss], dim=0)), dim=0).flatten(0, 1)
                 for k in range(6)
             )
-            f_all = torch.cat((s0_f.unsqueeze(0), torch.stack(Fs, dim=0)), dim=0).flatten()
+            f_all = F_all.flatten()
             xi_all = xi_n.unsqueeze(0).expand(H_len + 1, -1, -1).flatten(0, 1)
-            g_all = torch.cat((g0.unsqueeze(0), torch.stack(Gs, dim=0)), dim=0).flatten(0, 1)
-            X_all = torch.cat((mdp.critic_features(S_all, f_all, xi_all), g_all), dim=-1).view(H_len + 1, B_sz, -1)
+            g_all = G_all.flatten(0, 1)
+            c_ext_all = _critic_extra_goal(f_all)
+            if c_ext_all is not None:
+                X_all = torch.cat((mdp.critic_features(S_all, f_all, xi_all), g_all, c_ext_all), dim=-1).view(H_len + 1, B_sz, -1)
+            else:
+                X_all = torch.cat((mdp.critic_features(S_all, f_all, xi_all), g_all), dim=-1).view(H_len + 1, B_sz, -1)
             critic.norm.update(X_all)
-            if args.twin_critic:
+            if use_twin:
                 target_critic.norm.load_state_dict(critic.norm.state_dict())
-            V_all = target_critic(X_all.flatten(0, 1), amp_dtype=amp_dtype).view(H_len + 1, B_sz).clamp(max=vmax)
-            targets = gae_c(V_all, r_step.detach(), d_soft.detach()).clamp(max=vmax)
+            if critic_ch > 1:
+                V_all = target_critic(X_all.flatten(0, 1), amp_dtype=amp_dtype).view(H_len + 1, B_sz, critic_ch).clamp(min=-vmax, max=1.5 * vmax)
+                targets = gae_c(V_all, r_ch.detach(), d_soft.detach().unsqueeze(-1)).clamp(min=-vmax, max=1.5 * vmax)
+            else:
+                V_all = target_critic(X_all.flatten(0, 1), amp_dtype=amp_dtype).view(H_len + 1, B_sz).clamp(max=vmax)
+                targets = gae_c(V_all, r_step.detach(), d_soft.detach()).clamp(max=vmax)
 
-        Xf, Yf = X_all[:-1].reshape(-1, X_all.shape[-1]), targets.reshape(-1)
+        Xf = X_all[:-1].reshape(-1, X_all.shape[-1])
+        Yf = targets.reshape(-1, critic_ch) if critic_ch > 1 else targets.reshape(-1)
         n_mb = max(1, min(args.critic_minibatches, Xf.shape[0]))
         mb = Xf.shape[0] // n_mb
-        v_loss_t = torch.zeros((), device=dev)
         for _ in range(args.critic_epochs):
             perm = torch.randperm(Xf.shape[0], device=dev)
             for i_mb in range(n_mb):
@@ -718,31 +976,48 @@ def train(args: argparse.Namespace) -> dict[str, float]:
                 opt_v.zero_grad(set_to_none=True)
                 loss_v.backward()
                 gn_v = nn.utils.clip_grad_norm_(critic.parameters(), 1.0)
-                ok_v = torch.isfinite(gn_v) & torch.isfinite(loss_v)
+                ok_v = v_guard.check_and_update(loss_v, gn_v) if v_guard is not None else (torch.isfinite(gn_v) & torch.isfinite(loss_v))
                 _mask_nonfinite_grads(critic, ok_v)
-                opt_v.step()
-                if args.twin_critic:
+                opt_v.step(ok=ok_v)
+                if use_twin:
                     with torch.no_grad():
-                        torch._foreach_lerp_(list(target_critic.parameters()), list(critic.parameters()), args.critic_tau)
+                        tau_eff = torch.where(ok_v, critic_tau_t, zero_f_t)
+                        for pt, pc in zip(target_critic.parameters(), critic.parameters()):
+                            pt.lerp_(pc, tau_eff)
                 v_loss_t = loss_v.detach()
 
         imag_ret = ((c_t * r_step).detach().sum(0) / (H_len * mdp.max_step_reward)).mean()
-        return loss_pi.detach(), v_loss_t, imag_ret, c_end.detach().mean()
+        m_pi_l.copy_(loss_pi.detach())
+        m_v_l.copy_(v_loss_t)
+        m_imag_r.copy_(imag_ret)
+        m_surv.copy_(c_end.detach().mean())
+        return m_pi_l, m_v_l, m_imag_r, m_surv
 
     warmup_stream = torch.cuda.Stream(device=dev) if (use_cg or use_wm_cg) else None
     wm_runner = _GraphedRunner(_wm_update_step, enabled=use_wm_cg, pool=cg_pool, side_stream=warmup_stream)
     pi_runner = _GraphedRunner(_policy_update_step, enabled=use_cg, pool=cg_pool, side_stream=warmup_stream)
+    commit_runner = _GraphedRunner(_commit_staged_batch, enabled=use_overlap, pool=None, side_stream=warmup_stream) if use_overlap else None
 
     print(
         f"[rapidwm_wheelleg] robot={robot_cfg.id} task={task_cfg.name} backend={backend} dev={dev} "
-        f"envs={num_envs} arch={args.arch} muon={opt_wm.using_muon} cg={use_cg} compile={use_compile} "
-        f"obs_dim={mdp.obs_dim} nj={topo.nj} na={topo.na}"
+        f"envs={num_envs} arch={args.arch} muon={opt_wm.using_muon}(wd={muon_wd:g}) cg={use_cg} compile={use_compile} "
+        f"overlap={use_overlap} deploy_dr={robot_cfg.dr.has_deploy_extras} obs_dim={mdp.obs_dim} xi_dim={env.xi_layout.dim} nj={topo.nj} na={topo.na}"
     )
 
     # 预热回放缓冲区
-    for _ in range(max(args.warmup_steps, args.hist + args.wm_window + 4)):
+    for _ in range(max(args.warmup_steps, args.hist + args.wm_window + args.horizon + 4)):
         _collect_one_core()
         buf.advance_host()
+    if use_overlap:
+        _copy_module_state(pi_collect, pi)
+        # 提前完成 sim_stream 3 次预热 + 第 4 次图捕获，使主循环从第 1 轮起即进入零同步双流重叠
+        for _ in range(4):
+            collect_batch_runner()
+            torch.cuda.current_stream(dev).wait_stream(sim_stream)
+            commit_runner()
+            for _ in range(args.collect_steps):
+                buf.advance_host()
+        ev_commit_done.record(torch.cuda.current_stream(dev))
 
     csv_path = os.path.join(args.log_dir, "train_log.csv")
     write_hdr = not os.path.exists(csv_path)
@@ -773,7 +1048,7 @@ def train(args: argparse.Namespace) -> dict[str, float]:
             "args": vars(args),
             "wm": wm.state_dict(),
             "pi": pi.state_dict(),
-            "pi_ema": pi_ema.state_dict(),
+            "pi_ema": pi_ema.to_ordinary_state_dict(),
             "critic": critic.state_dict(),
             "opt_wm": opt_wm.state_dict(),
             "opt_pi": opt_pi.state_dict(),
@@ -783,28 +1058,47 @@ def train(args: argparse.Namespace) -> dict[str, float]:
     t0 = time.perf_counter()
     r_win, term_win = deque(maxlen=args.log_every), deque(maxlen=args.log_every)
     last_metrics: dict[str, float] = {}
+    ckpt_pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+    ckpt_futs: list[concurrent.futures.Future] = []
+    ema_copyback_it = int(getattr(args, "ema_copyback_iter", 0))
+
+    def _save_ckpt_async(path: str, payload: dict) -> None:
+        cpu_payload = _clone_to_cpu(payload)
+        ckpt_futs.append(ckpt_pool.submit(_save_ckpt, path, cpu_payload))
 
     try:
         for it in range(start_iter + 1, args.iterations + 1):
             opt_wm.set_lr(sched_wm.lr_at(it))
             opt_pi.set_lr(sched_pi.lr_at(it))
-            v_lr_now = sched_wm.lr_at(it)
-            for g in opt_v.param_groups:
-                if isinstance(g["lr"], torch.Tensor):
-                    g["lr"].fill_(v_lr_now)
-                else:
-                    g["lr"] = v_lr_now
+            opt_v.set_lr(sched_wm.lr_at(it))
             trust_scale_t.fill_(sched_pi.trust_scale(it))
+            if args.ema_window > 0.0 and it > args.wm_only_iters:
+                t_pi = max(1, it - args.wm_only_iters)
+                step_rate = min(1.0 / (float(args.ema_window) * float(t_pi)), 1.0)
+                ema_decay_t.fill_(max(0.0, min(0.999, 1.0 - step_rate)))
 
-            for _ in range(args.collect_steps):
-                r_m, t_m = collect_runner()
-                buf.advance_host()
-                r_win.append(r_m.clone())
-                term_win.append(t_m.clone())
+            if ema_copyback_it > 0 and it == ema_copyback_it:
+                _copy_module_state(pi, pi_ema)
+            if use_overlap:
+                # 双流重叠：sim_stream 异步跑下一批 Warp 采集，主训练流同时跑 WM + Policy 更新
+                sim_stream.wait_event(ev_commit_done)
+                collect_batch_runner()
+                ev_sim_done.record(sim_stream)
+            else:
+                for _ in range(args.collect_steps):
+                    r_m, t_m = collect_runner()
+                    buf.advance_host()
+                    r_win.append(r_m.clone())
+                    term_win.append(t_m.clone())
 
             wm_l = torch.zeros((), device=dev)
             wm_e = torch.zeros((), device=dev)
-            for _ in range(args.wm_batches):
+            n_wm_b = (
+                int(args.wm_batches_late)
+                if (args.wm_batches_anneal_iter > 0 and it > args.wm_batches_anneal_iter)
+                else int(args.wm_batches)
+            )
+            for _ in range(n_wm_b):
                 wm_l, wm_e = wm_runner()
 
             if it > args.wm_only_iters:
@@ -814,6 +1108,15 @@ def train(args: argparse.Namespace) -> dict[str, float]:
             else:
                 pi_l = v_l = imag_r = torch.zeros((), device=dev)
                 surv = torch.ones((), device=dev)
+
+            if use_overlap:
+                torch.cuda.current_stream(dev).wait_event(ev_sim_done)
+                r_m, t_m = commit_runner()
+                for _ in range(args.collect_steps):
+                    buf.advance_host()
+                r_win.append(r_m.clone())
+                term_win.append(t_m.clone())
+                ev_commit_done.record(torch.cuda.current_stream(dev))
 
             if it % args.log_every == 0 or it == args.iterations or it == start_iter + 1:
                 wall_s = time.perf_counter() - t0
@@ -839,16 +1142,19 @@ def train(args: argparse.Namespace) -> dict[str, float]:
                 }
                 if it > args.wm_only_iters and sim_r > best_score:
                     best_score = sim_r
-                    _save_ckpt(os.path.join(args.log_dir, "best.pt"), _ckpt_payload(it))
+                    _save_ckpt_async(os.path.join(args.log_dir, "best.pt"), _ckpt_payload(it))
 
             if it % args.ckpt_every == 0 or it == args.iterations:
                 payload = _ckpt_payload(it)
-                _save_ckpt(os.path.join(args.log_dir, "last.pt"), payload)
+                _save_ckpt_async(os.path.join(args.log_dir, "last.pt"), payload)
                 if getattr(args, "save_snapshots", False):
-                    _save_ckpt(os.path.join(args.log_dir, f"ckpt_iter_{it}.pt"), payload)
-                if not os.path.exists(os.path.join(args.log_dir, "best.pt")):
-                    _save_ckpt(os.path.join(args.log_dir, "best.pt"), payload)
+                    _save_ckpt_async(os.path.join(args.log_dir, f"ckpt_iter_{it}.pt"), payload)
+                if not os.path.exists(os.path.join(args.log_dir, "best.pt")) and not ckpt_futs:
+                    _save_ckpt_async(os.path.join(args.log_dir, "best.pt"), payload)
     finally:
+        for fut in ckpt_futs:
+            fut.result()
+        ckpt_pool.shutdown(wait=True)
         csv_fh.close()
     return last_metrics
 

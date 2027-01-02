@@ -14,7 +14,7 @@ import numpy as np
 import torch
 
 from .assets import compile_robot_xml
-from .command import JUMP_CMD_DIM, CommandLib, eval_scenarios_for_robot, inject_jump_pulse, inject_spin_translation
+from .command import JUMP_CMD_DIM, CommandLib, eval_scenarios_for_robot, extended_jump_peak_range, inject_jump_pulse, inject_spin_translation
 from .config import RobotConfig, load_robot_config, load_task_config, robot_config_from_dict
 from .diff_fk import DiffFK
 from .env_cpu import CpuWheelEnv
@@ -68,11 +68,23 @@ def build_jump_step_eval_suite(
     pk_lo, pk_hi = jcfg["peak_range"]
     pk_mid = 0.5 * (pk_lo + pk_hi)
 
-    def _add(name: str, kind: str, spawn: tuple[float, float, float], vx: float, wz: float, h: float, pulses: list[tuple[int, float]]):
+    def _add(
+        name: str,
+        kind: str,
+        spawn: tuple[float, float, float],
+        vx: float,
+        wz: float,
+        h: float,
+        pulses: list[tuple[int, float]],
+        t_stop: int | None = None,
+        h_land_override: float | None = None,
+    ):
         blk = torch.zeros(steps, JUMP_CMD_DIM)
-        blk[:, 0], blk[:, 2], blk[:, 3] = vx, wz, h
+        blk[: (min(t_stop, steps) if t_stop is not None else steps), 0] = vx
+        blk[:, 2], blk[:, 3] = wz, h
+        hl = h_land if h_land_override is None else h_land_override
         for t0, h_pk in pulses:
-            inject_jump_pulse(blk, t0, h, h_pk, h_crouch=h_crouch, h_land=h_land)
+            inject_jump_pulse(blk, t0, h, h_pk, h_crouch=h_crouch, h_land=hl)
         clips.append(blk)
         names.append(name)
         spawns.append(spawn)
@@ -116,11 +128,23 @@ def build_all_in_one_eval_suite(
     h_tall = h_hi - 0.08 * (h_hi - h_lo)
     dt = float(cfg.sim.control_dt)
 
-    def _add(name: str, kind: str, spawn: tuple[float, float, float], vx: float, wz: float, h: float, pulses: list[tuple[int, float]]):
+    def _add(
+        name: str,
+        kind: str,
+        spawn: tuple[float, float, float],
+        vx: float,
+        wz: float,
+        h: float,
+        pulses: list[tuple[int, float]],
+        t_stop: int | None = None,
+        h_land_override: float | None = None,
+    ):
         blk = torch.zeros(steps, JUMP_CMD_DIM)
-        blk[:, 0], blk[:, 2], blk[:, 3] = vx, wz, h
+        blk[: (min(t_stop, steps) if t_stop is not None else steps), 0] = vx
+        blk[:, 2], blk[:, 3] = wz, h
+        hl = h_land if h_land_override is None else h_land_override
         for t0, h_pk in pulses:
-            inject_jump_pulse(blk, t0, h, h_pk, h_crouch=h_crouch, h_land=h_land)
+            inject_jump_pulse(blk, t0, h, h_pk, h_crouch=h_crouch, h_land=hl)
         clips.append(blk)
         names.append(name)
         spawns.append(spawn)
@@ -166,11 +190,24 @@ def build_all_in_one_eval_suite(
     x_crest = (steep_r.x_end + 0.65) if steep_r is not None else 2.0
     _add("ramp_steep_down", "ramp", (x_crest, -14.5, 0.0), 0.45 * vx_max, 0.0, z_stand, [])
 
-    # 6) 连续缓阶梯、飞坡跨坑、两级等高台阶跳跃（80 cm 踏面）及横板跨越（4 项）
+    # 6) 连续缓阶梯、飞坡跨坑、两级等高台阶跳跃（80 cm 踏面）、横板跨越及单级 40 cm 垂直台阶直跳（5 项）
     _add("stair_gentle_up", "stair", (-0.80, 19.5, 0.0), 0.45 * vx_max, 0.0, h_tall, [])
     _add("fly_ramp_speed", "fly", (-2.10, 40.0, 0.0), 0.90 * vx_max, 0.0, z_stand, [])
     _add("climb_2step_80cm_cmd", "climb", (-1.15, 45.5, 0.0), 0.55 * vx_max, 0.0, z_stand, [(15, pk_hi), (50, pk_hi)])
     _add("jump_beam", "beam", (-1.35, -45.5, 0.0), 0.60 * vx_max, 0.0, z_stand, [(26, pk_hi)])
+    pk_40 = extended_jump_peak_range(z_stand, jcfg["peak_range"])[1]
+    vx_40 = min(1.45, 0.65 * vx_max)
+    _add(
+        "jump_step_40cm",
+        "step40",
+        (-0.92, 51.0, 0.0),
+        vx_40,
+        0.0,
+        z_stand,
+        [(16, pk_40)],
+        t_stop=68,
+        h_land_override=z_stand,
+    )
 
     return torch.cat(clips, dim=0), [steps] * len(clips), names, spawns, kinds
 

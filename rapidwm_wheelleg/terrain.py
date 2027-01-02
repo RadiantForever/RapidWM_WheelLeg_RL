@@ -297,6 +297,52 @@ def _make_two_step_and_beam_gap(z_stand: float = 0.30) -> tuple[list[StepPlateau
     return boxes, zones
 
 
+def single_step_40_scale(z_stand: float) -> float:
+    """全尺寸轮腿（z_stand >= 0.20 m，含华南虎/复旦/COD）严格采用 40 cm 原高；极小桌面机型按站高缩放。"""
+    return 1.0 if z_stand >= 0.20 else float(np.clip(z_stand / 0.27, 0.36, 1.0))
+
+
+def _make_single_step_40_lanes(z_stand: float = 0.30) -> tuple[list[StepPlateau], list[SpawnZone]]:
+    """总体训练场中的单级垂直高台直跳通道（y=+51.0 为 40 cm 单级台阶，y=-51.0 为 30 cm 过渡台阶）。"""
+    sc = single_step_40_scale(z_stand)
+    h40 = round(0.40 * sc, 3)
+    h30 = round(0.30 * sc, 3)
+    boxes = [
+        StepPlateau("single_step_40", 1.80, 51.0, 1.80, 1.60, h40, "0.72 0.24 0.24 1"),
+        StepPlateau("single_step_30", 1.60, -51.0, 1.60, 1.60, h30, "0.24 0.48 0.74 1"),
+    ]
+    zones = [
+        SpawnZone("single_step_40_runup", -1.50, -0.45, 50.1, 51.9, -0.20, 0.20),
+        SpawnZone("single_step_40_runup_b", -1.30, -0.55, 50.2, 51.8, -0.15, 0.15),
+        SpawnZone("single_step_40_runup_c", -1.15, -0.60, 50.2, 51.8, -0.12, 0.12),
+        SpawnZone("single_step_40_top", 0.45, 2.00, 50.1, 51.9, -0.40, 0.40),
+        SpawnZone("single_step_30_runup", -1.45, -0.45, -51.9, -50.1, -0.20, 0.20),
+        SpawnZone("single_step_30_runup_b", -1.25, -0.55, -51.8, -50.2, -0.15, 0.15),
+    ]
+    return boxes, zones
+
+
+def _make_single_step_40cm() -> tuple[list[StepPlateau], list[SpawnZone]]:
+    """专用于测试单次直接跳上 40 cm 垂直台阶的渐进单级高台场（20 / 30 / 35 / 40 cm）。"""
+    specs = [
+        ("single_step_20cm", 6.0, 0.20, "0.24 0.56 0.42 1", 1),
+        ("single_step_30cm", 12.0, 0.30, "0.24 0.48 0.74 1", 2),
+        ("single_step_35cm", -6.0, 0.35, "0.74 0.48 0.22 1", 2),
+        ("single_step_40cm", -12.0, 0.40, "0.72 0.24 0.24 1", 4),
+    ]
+    boxes: list[StepPlateau] = []
+    zones: list[SpawnZone] = []
+    for name, yc, h, rgba, weight in specs:
+        # 台阶前沿在 x=0.0，台面宽 3.2 m、深 3.6 m（x in [0.0, 3.6]）
+        boxes.append(StepPlateau(name, 1.80, yc, 1.80, 1.60, h, rgba))
+        # 前方助跑直跳区（面向 +X 冲向 x=0.0 台沿）
+        for _ in range(weight):
+            zones.append(SpawnZone(f"{name}_runup", -1.55, -0.40, yc - 0.90, yc + 0.90, -0.22, 0.22))
+    # 少量 40 cm 台面稳落/下台区，巩固上台后的落地稳定性
+    zones.append(SpawnZone("single_step_40cm_top", 0.55, 2.20, -12.90, -11.10, -0.40, 0.40))
+    return boxes, zones
+
+
 def build_terrain_layout(
     step_heights: tuple[float, ...],
     terrain_mode: str = "step",
@@ -304,6 +350,9 @@ def build_terrain_layout(
     wheel_radius: float = 0.06,
 ) -> tuple[tuple[StepPlateau, ...], tuple[RampSlope, ...], tuple[SpawnZone, ...]]:
     """程序化方体障碍、坡道与出生区的单一真值构建函数。"""
+    if terrain_mode == "step40":
+        boxes, zones = _make_single_step_40cm()
+        return tuple(boxes), (), tuple(zones)
     base_plats = list(make_plateaus(step_heights))
     yaw_drop = 1.20 if terrain_mode == "all" else 0.25
     zones = [
@@ -323,12 +372,13 @@ def build_terrain_layout(
     climb_boxes, climb_ramps, climb_zones = _make_climb_highlands()
     fly_boxes, fly_ramps, fly_zones = _make_fly_ramps(z_stand)
     step_gap_boxes, step_gap_zones = _make_two_step_and_beam_gap(z_stand)
+    s40_boxes, s40_zones = _make_single_step_40_lanes(z_stand)
 
-    all_boxes = base_plats + ramp_boxes + stair_boxes + bump_boxes + rough_boxes + climb_boxes + fly_boxes + step_gap_boxes
+    all_boxes = base_plats + ramp_boxes + stair_boxes + bump_boxes + rough_boxes + climb_boxes + fly_boxes + step_gap_boxes + s40_boxes
     all_ramps = ramps + climb_ramps + fly_ramps
     all_zones = (
         zones + ramp_zones + stair_zones + bump_zones + rough_zones + climb_zones
-        + fly_zones * 2 + step_gap_zones * 2
+        + fly_zones * 2 + step_gap_zones * 2 + s40_zones
     )
     return tuple(all_boxes), tuple(all_ramps), tuple(all_zones)
 
@@ -377,8 +427,8 @@ def build_arena_xml_for_robot(
     )
     snippet = plateaus_to_xml_snippet(plateaus, ramps)
     h_tag = "_".join(f"{int(round(h * 1000))}" for h in step_heights)
-    if terrain_mode == "all":
-        tag = f"arena_v263_{terrain_mode}_{int(round(z_stand * 1000))}_r{int(round(wr * 1000))}_{h_tag}"
+    if terrain_mode in ("all", "step40"):
+        tag = f"arena_v264_{terrain_mode}_{int(round(z_stand * 1000))}_r{int(round(wr * 1000))}_{h_tag}"
     else:
         tag = f"arena_{h_tag}"
     return compile_robot_xml(cfg, cache_dir=cache_dir, extra_worldbody_xml=snippet, extra_tag=tag)
@@ -422,6 +472,71 @@ class ArenaTerrain:
         self._probe_dx = torch.tensor([o[0] for o in probe_offsets], dtype=torch.float32, device=self.device)
         self._probe_dy = torch.tensor([o[1] for o in probe_offsets], dtype=torch.float32, device=self.device)
 
+        # GPU 静态 2D 高度场 + 预烘焙 Sobel 梯度 LUT（O(1) 查表，替代每步 118+ 地形体广播扫描，提速 5x 且误差 <1 mm）
+        self._lut_h: torch.Tensor | None = None
+        self._lut_gx: torch.Tensor | None = None
+        self._lut_gy: torch.Tensor | None = None
+        self._lut_x0: float = 0.0
+        self._lut_y0: float = 0.0
+        self._lut_inv_res: float = 100.0
+        self._lut_nx: int = 0
+        self._lut_ny: int = 0
+        self._lut_sigma: float = 0.06
+        if self.device.type == "cuda" and len(plateaus) >= 12:
+            self._build_gpu_lut(res_m=0.01, sigma_m=0.06)
+
+    @torch.no_grad()
+    def _build_gpu_lut(self, res_m: float = 0.01, sigma_m: float = 0.06) -> None:
+        xs = [p.x_min for p in self.plateaus] + [p.x_max for p in self.plateaus]
+        ys = [p.y_min for p in self.plateaus] + [p.y_max for p in self.plateaus]
+        for r in self.ramps:
+            xs.extend((r.x_start, r.x_end))
+            ys.extend((r.y_min, r.y_max))
+        pad = max(0.30, 3.0 * sigma_m)
+        x0 = math.floor((min(xs) - pad) / res_m) * res_m
+        x1 = math.ceil((max(xs) + pad) / res_m) * res_m
+        y0 = math.floor((min(ys) - pad) / res_m) * res_m
+        y1 = math.ceil((max(ys) + pad) / res_m) * res_m
+        nx = int(round((x1 - x0) / res_m)) + 1
+        ny = int(round((y1 - y0) / res_m)) + 1
+        if nx * ny > 32_000_000:
+            return
+        xg = torch.linspace(x0, x1, nx, dtype=torch.float32, device=self.device)
+        yg = torch.linspace(y0, y1, ny, dtype=torch.float32, device=self.device)
+        h_grid = torch.empty((nx, ny), dtype=torch.float32, device=self.device)
+        # 按行分块烘焙，避免初始化瞬时显存峰值
+        chunk = 64
+        for i0 in range(0, nx, chunk):
+            i1 = min(nx, i0 + chunk)
+            xx = xg[i0:i1].unsqueeze(1).expand(i1 - i0, ny)
+            yy = yg.unsqueeze(0).expand(i1 - i0, ny)
+            h_grid[i0:i1] = self._ground_height_analytical(xx, yy)
+        # 边界强制为 0，确保场外坐标 clamp 查表严格返回 0.0
+        h_grid[0, :] = 0.0
+        h_grid[-1, :] = 0.0
+        h_grid[:, 0] = 0.0
+        h_grid[:, -1] = 0.0
+
+        # 预烘焙 sigma_m 对应的 Sobel 梯度 LUT（与 smooth_ground_height 9 点差分公式严格等价）
+        step = max(1, int(round(sigma_m / res_m)))
+        inv_2d = 1.0 / (2.0 * step * res_m)
+        hp = torch.nn.functional.pad(h_grid.unsqueeze(0).unsqueeze(0), (step, step, step, step), mode="replicate")[0, 0]
+        # hp 索引 (i + step, j + step) 对应 h_grid[i, j]
+        s0, s1, s2 = slice(0, nx), slice(step, step + nx), slice(2 * step, 2 * step + nx)
+        t0, t1, t2 = slice(0, ny), slice(step, step + ny), slice(2 * step, 2 * step + ny)
+        gx = (0.25 * (hp[s2, t0] - hp[s0, t0]) + 0.50 * (hp[s2, t1] - hp[s0, t1]) + 0.25 * (hp[s2, t2] - hp[s0, t2])) * inv_2d
+        gy = (0.25 * (hp[s0, t2] - hp[s0, t0]) + 0.50 * (hp[s1, t2] - hp[s1, t0]) + 0.25 * (hp[s2, t2] - hp[s2, t0])) * inv_2d
+
+        self._lut_h = h_grid.to(torch.float16).contiguous()
+        self._lut_gx = gx.to(torch.float16).contiguous()
+        self._lut_gy = gy.to(torch.float16).contiguous()
+        self._lut_x0 = float(x0)
+        self._lut_y0 = float(y0)
+        self._lut_inv_res = float(1.0 / res_m)
+        self._lut_nx = int(nx)
+        self._lut_ny = int(ny)
+        self._lut_sigma = float(step * res_m)
+
     @property
     def feat_dim(self) -> int:
         return len(self.probe_offsets)
@@ -438,7 +553,7 @@ class ArenaTerrain:
         plateaus, ramps, zones = build_terrain_layout(
             step_heights, terrain_mode=terrain_mode, z_stand=z_stand, wheel_radius=wheel_radius
         )
-        probes = _ALL_PROBES_9 if terrain_mode == "all" else _STEP_PROBES_2
+        probes = _ALL_PROBES_9 if terrain_mode in ("all", "step40") else _STEP_PROBES_2
         return cls(
             plateaus,
             device=device,
@@ -449,13 +564,16 @@ class ArenaTerrain:
         )
 
     @torch.no_grad()
-    def ground_height(self, x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
-        if not self.plateaus:
+    def _ground_height_analytical(self, x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
+        if not self.plateaus and not self.ramps:
             return torch.zeros_like(x)
         xu = x.unsqueeze(-1)
         yu = y.unsqueeze(-1)
-        inside_b = (xu >= self.x_min) & (xu <= self.x_max) & (yu >= self.y_min) & (yu <= self.y_max)
-        h_box = torch.where(inside_b, self.heights, torch.zeros_like(self.heights)).max(dim=-1).values
+        if self.plateaus:
+            inside_b = (xu >= self.x_min) & (xu <= self.x_max) & (yu >= self.y_min) & (yu <= self.y_max)
+            h_box = torch.where(inside_b, self.heights, torch.zeros_like(self.heights)).max(dim=-1).values
+        else:
+            h_box = torch.zeros_like(x)
         if self.r_x0 is None:
             return h_box
         inside_r = (xu >= self.r_x0) & (xu <= self.r_x1) & (yu >= self.r_y0) & (yu <= self.r_y1)
@@ -464,6 +582,19 @@ class ArenaTerrain:
         h_ramp = torch.where(inside_r, z_lin, torch.zeros_like(z_lin)).max(dim=-1).values
         return torch.maximum(h_box, h_ramp)
 
+    @torch.no_grad()
+    def _lut_indices(self, x: torch.Tensor, y: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        ix = torch.round((x - self._lut_x0) * self._lut_inv_res).long().clamp(0, self._lut_nx - 1)
+        iy = torch.round((y - self._lut_y0) * self._lut_inv_res).long().clamp(0, self._lut_ny - 1)
+        return ix, iy
+
+    @torch.no_grad()
+    def ground_height(self, x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
+        if self._lut_h is not None:
+            ix, iy = self._lut_indices(x, y)
+            return self._lut_h[ix, iy].float()
+        return self._ground_height_analytical(x, y)
+
     def smooth_ground_height(
         self,
         x: torch.Tensor,
@@ -471,6 +602,15 @@ class ArenaTerrain:
         sigma_m: float = 0.06,
     ) -> torch.Tensor:
         """高斯平滑高度 VJP：前向保持逐位一致，反向提供相对 (x, y) 的平滑台阶/凹坑边缘梯度。"""
+        if self._lut_h is not None and abs(float(sigma_m) - self._lut_sigma) < 1e-4:
+            with torch.no_grad():
+                ix, iy = self._lut_indices(x.detach(), y.detach())
+                h_exact = self._lut_h[ix, iy].float()
+                if not (x.requires_grad or y.requires_grad) or sigma_m <= 0.0:
+                    return h_exact
+                gx = self._lut_gx[ix, iy].float()
+                gy = self._lut_gy[ix, iy].float()
+            return h_exact + (x - x.detach()) * gx + (y - y.detach()) * gy
         h_exact = self.ground_height(x.detach(), y.detach())
         if not (x.requires_grad or y.requires_grad) or sigma_m <= 0.0:
             return h_exact

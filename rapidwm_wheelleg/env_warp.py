@@ -82,6 +82,7 @@ class WarpWheelEnv(BaseWheelEnv):
         air_reset_tilt_rad: float = 0.0,
         fall_reset_prob: float = 0.0,
         recovery_mode: bool = False,
+        stagger_reset: bool = False,
     ):
         import mujoco_warp as mjw
         import warp as wp
@@ -110,6 +111,7 @@ class WarpWheelEnv(BaseWheelEnv):
             air_reset_tilt_rad=air_reset_tilt_rad,
             fall_reset_prob=fall_reset_prob,
             recovery_mode=recovery_mode,
+            stagger_reset=stagger_reset,
         )
         self.mj_model = prepare_mj_model(xml_path, robot_cfg, topo)
         self.monitor_geom_ids = resolve_monitor_geom_ids(self.mj_model, robot_cfg, topo)
@@ -134,11 +136,10 @@ class WarpWheelEnv(BaseWheelEnv):
             self.wm = mjw.put_model(self.mj_model)
             _silence_mjw_overflow_warnings(self.wm)
             if self.randomize and self.N > 1:
-                self._expanded_fields = _expand_wp_fields(
-                    self.wm,
-                    self.N,
-                    ("geom_friction", "body_mass", "body_inertia", "body_ipos", "actuator_gainprm", "actuator_biasprm"),
-                )
+                fields = ["geom_friction", "body_mass", "body_inertia", "body_ipos", "actuator_gainprm", "actuator_biasprm"]
+                if self.dr.has_deploy_extras:
+                    fields.extend(["geom_solref", "dof_armature", "dof_damping"])
+                self._expanded_fields = _expand_wp_fields(self.wm, self.N, tuple(fields))
             self.wd = _make_mjw_data(
                 mjw,
                 self.mj_model,
@@ -228,6 +229,21 @@ class WarpWheelEnv(BaseWheelEnv):
         self.xi[:, 4:7] = com
         if self.has_spring:
             self.xi[:, 7] = (torch.rand(N, device=dev, generator=self.gen) * 2.0 - 1.0) * self.robot_cfg.spring.bias_range
+        tor = sol = arm = dmp = None
+        if self.xi_layout.has_deploy_extras:
+            ds = self.xi_layout.deploy_start
+            t_lo, t_hi = dr.torsion_scale or (1.0, 1.0)
+            s_lo, s_hi = dr.solref_timeconst or (0.02, 0.02)
+            a_lo, a_hi = dr.armature_scale or (1.0, 1.0)
+            d_lo, d_hi = dr.damping_scale or (1.0, 1.0)
+            tor = t_lo + (t_hi - t_lo) * torch.rand(N, 1, device=dev, generator=self.gen)
+            sol = s_lo + (s_hi - s_lo) * torch.rand(N, 1, device=dev, generator=self.gen)
+            arm = a_lo + (a_hi - a_lo) * torch.rand(N, 1, device=dev, generator=self.gen)
+            dmp = d_lo + (d_hi - d_lo) * torch.rand(N, 1, device=dev, generator=self.gen)
+            self.xi[:, ds : ds + 1] = tor
+            self.xi[:, ds + 1 : ds + 2] = sol
+            self.xi[:, ds + 2 : ds + 3] = arm
+            self.xi[:, ds + 3 : ds + 4] = dmp
 
         if N <= 1 or not self._expanded_fields:
             return
@@ -236,7 +252,17 @@ class WarpWheelEnv(BaseWheelEnv):
         self.stream.wait_stream(torch.cuda.current_stream(self.device))
         with torch.cuda.stream(self.stream):
             if "geom_friction" in self._expanded_fields:
-                wp.to_torch(self.wm.geom_friction)[:, :, 0] *= fr
+                gf = wp.to_torch(self.wm.geom_friction)
+                gf[:, :, 0] *= fr
+                if tor is not None and dr.torsion_scale is not None:
+                    gf[:, :, 1] *= tor
+            if "geom_solref" in self._expanded_fields and sol is not None and dr.solref_timeconst is not None:
+                gs = wp.to_torch(self.wm.geom_solref)
+                gs[:, :, 0] = torch.where(gs[:, :, 0] > 0.0, sol, gs[:, :, 0])
+            if "dof_armature" in self._expanded_fields and arm is not None and dr.armature_scale is not None:
+                wp.to_torch(self.wm.dof_armature)[:, self.v_adr] *= arm
+            if "dof_damping" in self._expanded_fields and dmp is not None and dr.damping_scale is not None:
+                wp.to_torch(self.wm.dof_damping)[:, self.v_adr] *= dmp
             if "body_mass" in self._expanded_fields:
                 wp.to_torch(self.wm.body_mass)[:, 1:] *= ms
             if "body_inertia" in self._expanded_fields:
@@ -328,7 +354,17 @@ class WarpWheelEnv(BaseWheelEnv):
 
     @torch.no_grad()
     def copy_sim_states(self, src_ids: torch.Tensor, dst_ids: torch.Tensor) -> None:
-        """将 src_ids 的 GPU 物理状态（qpos、qvel、热启动缓存）复制到 dst_ids（供 PairedLocalSearch 使用）。"""
+        """将 src_ids 的 GPU 物理状态与指令/历史状态复制到 dst_ids（用于同起点状态复制）。"""
         self.qpos[dst_ids] = self.qpos[src_ids]
         self.qvel[dst_ids] = self.qvel[src_ids]
-        self.qacc_warm[dst_ids] = self.qacc_warm[src_ids]
+        if self.qacc_ws is not None:
+            self.qacc_ws[dst_ids] = self.qacc_ws[src_ids]
+        self.f[dst_ids] = self.f[src_ids]
+        self.start_bin[dst_ids] = self.start_bin[src_ids]
+        self.a_prev[dst_ids] = self.a_prev[src_ids]
+        self.a_prev2[dst_ids] = self.a_prev2[src_ids]
+        self.ep_step[dst_ids] = self.ep_step[src_ids]
+        self.ep_ret[dst_ids] = self.ep_ret[src_ids]
+        self.ep_disc_ret[dst_ids] = self.ep_disc_ret[src_ids]
+        self._act_ring[dst_ids] = self._act_ring[src_ids]
+        self.xi[dst_ids] = self.xi[src_ids]

@@ -1,8 +1,8 @@
-# RapidWM_WheelLeg_RL 标准 25 项核心评测规范
+# RapidWM_WheelLeg_RL 标准 26 项核心评测规范（v0.2）
 
 **简体中文** | [English](EVALUATION_EN.md)
 
-本文档定义 `RapidWM_WheelLeg_RL` 的统一闭环评测标准，与代码中的确定性 CPU MuJoCo 评估器（[`rapidwm_wheelleg/eval.py`](../rapidwm_wheelleg/eval.py)）、程序化地形构建器（[`rapidwm_wheelleg/terrain.py`](../rapidwm_wheelleg/terrain.py)）以及单模型能力解锁时间线脚本（[`tools/extract_unlock_timeline.py`](../tools/extract_unlock_timeline.py)）保持严格一致。
+本文档定义 `RapidWM_WheelLeg_RL` v0.2 的统一仿真闭环评测标准（所有数据与结论均在 MuJoCo 仿真环境中测得，**暂未部署到实体真机**），与代码中的确定性 CPU MuJoCo 评估器（[`rapidwm_wheelleg/eval.py`](../rapidwm_wheelleg/eval.py)）、程序化地形构建器（[`rapidwm_wheelleg/terrain.py`](../rapidwm_wheelleg/terrain.py)）以及单模型能力解锁时间线脚本（[`tools/extract_unlock_timeline.py`](../tools/extract_unlock_timeline.py)）保持严格一致。
 
 ---
 
@@ -14,10 +14,10 @@
 - **一键复现命令**：
 
 ```bash
-# 运行标准 25 项核心评测并输出 JSON 报告
+# 运行标准 26 项核心评测并输出 JSON 报告
 python -m rapidwm_wheelleg.eval --ckpt logs/run_wheelbipe/best.pt --seconds 5.0 --out_json logs/run_wheelbipe/eval_best.json
 
-# 按训练快照提取单次从零训练的 9 大能力解锁时间线
+# 按训练快照提取单次从零训练的 10 大能力解锁时间线
 python tools/extract_unlock_timeline.py --log_dir logs/run_wheelbipe --seconds 5.0
 ```
 
@@ -33,7 +33,7 @@ python tools/extract_unlock_timeline.py --log_dir logs/run_wheelbipe --seconds 5
 | **底盘过低或触地** | `h_rel < term_height` 或 `chassis_clearance <= chassis_clear_m` | 默认 `chassis_clear_m = 5 mm`（紧凑机型 BENI 为 `4 mm`） |
 | **运动异常或发散** | `‖v‖ > term_speed`、`z < -0.20 m` 或状态含 `NaN` / `Inf` | 各机型 `term_speed` 见对应 TOML |
 
-对于越障类场景，除全程零摔倒外，还需同时满足**推进距离（`dist_m`）与爬升高度（`dz_m`）**验收门槛（见第 4 节）。**25/25 核心全通**指全部 25 个场景均满足零摔倒及对应越障推进/爬升门槛。
+对于越障类场景，除全程零摔倒外，还需同时满足**推进距离（`dist_m`）与爬升高度（`dz_m`）**验收门槛（见第 4 节）。
 
 ---
 
@@ -44,19 +44,20 @@ python tools/extract_unlock_timeline.py --log_dir logs/run_wheelbipe --seconds 5
 | 维度 | 自动缩放规则（对应源码实现） | 全尺寸基准值（华南虎轮腿） |
 | :--- | :--- | :--- |
 | **速度 / 角速度 / 腿高指令** | 按各机型 TOML `vx_range`、`wz_range`（评估满速小陀螺取 `0.90 × wz_max`）、`height_range` 等比例采样 | `±3.0 m/s`、`11.7 rad/s`、`20–40 cm` |
-| **跳跃目标峰值 `peak_range`** | 未在 TOML 显式指定时，取 `[h_hi + 0.8 × stroke, h_hi + 2.0 × stroke]`（其中 `stroke = h_hi - h_lo`） | `46–62 cm`（TOML 显式配置） |
+| **跳跃目标峰值 `peak_range`** | 未在 TOML 显式指定时，取 `[h_hi + 0.8 × stroke, h_hi + 2.0 × stroke]`（其中 `stroke = h_hi - h_lo`） | `46–62 cm`（高跳拓展至 `76 cm`） |
 | **4 级高台盲下高度** | 未在 TOML 显式指定 `step_heights` 时，按 `(0.45, 0.70, 0.95, 1.20) × z_stand` 自动缩放 | `15 / 24 / 32 / 40 cm` |
 | **缓坡与陡坡高度** | 坡角固定 `10°` / `24°`，坡顶高度分别按 `1.5 × z_stand` 与 `2.0 × z_stand` 缩放 | `44.3 cm`（10°）、`59.1 cm`（24°） |
 | **飞坡跨坑（17° 坡）** | `z_stand ≥ 0.27 m` 全尺寸；小型机型按 `s = clip(z_stand / 0.27, 0.52, 1.0)` 缩放坡高与坡长，按 `s²` 缩放凹坑宽度 | 坡长 `1.15 m`、坡升 `35 cm`、凹坑 `60 cm` |
 | **两级等高台阶** | `z_stand ≥ 0.27 m` 全尺寸；小型机型按 `s = clip(z_stand / 0.27, 0.36, 1.0)` 缩放单级高度，踏面间距保持 `80 cm` | 单级 `20 cm` × 2 级（总高 `40 cm`）、间隔 `80 cm` |
+| **40 cm 垂直高台直跳（v0.2 新增）** | `z_stand ≥ 0.20 m` 全尺寸 `40 cm`；极小桌面机型按 `s = clip(z_stand / 0.27, 0.36, 1.0)` 等比例缩放台阶高度 | 单级 `40 cm` 垂直高台 |
 | **通道横板跨越** | `z_stand ≥ 0.27 m` 全尺寸；小型机型按 `s = clip(z_stand / 0.27, 0.36, 1.0)` 缩放横板高度、护沿高度与横板宽度（下限 `14 cm`） | 横板 `27 cm` 高 × `35 cm` 宽、两侧护沿 `16 cm` |
 | **连续 8 级缓阶梯** | 按各机型轮子半径封顶缩放：单级高度 `min(2.5 cm, 0.42 × wheel_radius)`，踏面 `18 cm` | `2.5 cm × 8 级`（总高 `20 cm`） |
 
 ---
 
-## 4. 全部 25 项核心评测场景明细
+## 4. 全部 26 项核心评测场景明细
 
-按 `tools/extract_unlock_timeline.py` 中的 **9 大能力分组**列出全部 25 项评测（符号 `vx_max`、`wz_max`、`h_lo`、`h_hi`、`z_stand`、`p_lo`、`p_mid`、`p_hi` 均来自对应机型配置与标定结果；小陀螺评测基准 `wz_eval = 0.90 × wz_max`）：
+按 `tools/extract_unlock_timeline.py` 中的 **10 大能力分组**列出全部 26 项评测（符号 `vx_max`、`wz_max`、`h_lo`、`h_hi`、`z_stand`、`p_lo`、`p_mid`、`p_hi` 均来自对应机型配置与标定结果；小陀螺评测基准 `wz_eval = 0.90 × wz_max`）：
 
 | 能力分组 | 序号 | 场景说明 | 控制指令与触发方式 | 附加验收门槛（除零摔倒外） |
 | :--- | :---: | :--- | :--- | :--- |
@@ -82,28 +83,34 @@ python tools/extract_unlock_timeline.py --log_dir logs/run_wheelbipe --seconds 5
 | **7. 连续上台阶（1 项）** | 23 | 连续 8 级缓阶梯 | 梯前出发，`vx = 0.45 × vx_max`，高姿平稳滚动登顶 | 零摔倒 |
 | **8. 跳两级等高台阶（1 项）** | 24 | 两级台阶连跳登顶 | 阶前出发，`vx = 0.55 × vx_max`，第 15 / 50 步触发双连跳（`p_hi`） | 零摔倒；全尺寸基线 `dz ≥ 0.32 m` 且 `dist ≥ 3.0 m` |
 | **9. 跳通道横板（1 项）** | 25 | 行进跃过通道横板 | 通道前出发，`vx = 0.60 × vx_max`，第 26 步触发跳跃（`p_hi`） | 零摔倒；全尺寸基线 `dist ≥ 1.60 m` |
+| **10. 单级 40 cm 台阶直跳（1 项，v0.2）** | 26 | **一次性直跳 40 cm 台阶** | 台前出发，`vx = min(1.45, 0.65 × vx_max)`，第 16 步触发高跳（`pk_40`），第 68 步停止推进 | 零摔倒；全尺寸基线 `dz ≥ 0.38 m` 且 `dist ≥ 1.15 m` |
 
 ---
 
-## 5. 收敛耗时与关键指标统计口径
+## 5. v0.2 新增专项评测口径
 
-- **收敛墙钟耗时**：记录单张 RTX 4090（24 GB）从随机初始化（`iter 0`）开始训练，至指定检查点（每 200 轮或每 100 轮评测）达成 **25/25 核心全通**时的真实墙钟时间（包含仿真采样、世界模型更新与策略想象反传，来自 `train_log.csv`）。
-- **单模型能力解锁时间线**：由 `tools/extract_unlock_timeline.py` 对同一训练过程保存的各迭代快照执行相同 25 项评测，记录上述 9 大能力分组中**全部子场景首次同时通过**的精确迭代与墙钟时刻。
-- **轮底离地高度（`jump_clr_cm`）**：指大幅原地跳（`jump_high`）过程中，左右轮底最低点相对地面高度的最大净空值（即轮心最高高度减去轮子半径 `wheel_radius`），非机身质心高度。
-- **腿部静立抖动（`leg_qd`）**：指平地静立与匀速巡航阶段腿部主动关节角速度绝对值的均值（单位 `rad/s`），用于衡量控制平稳性。
+### 5.1 40 cm 垂直台阶 12 场景无磕底仿真测试
+为验证单策略在多种触发条件下的稳定性，在华南虎轮腿（23.30 kg）上对 `jump_step_40cm` 扫描 **12 组（起跳距离 × 助跑速度 × 触发时机）组合**，要求每组全程 **非轮接触帧数 `nw == 0`** 且成功站稳于 `40 cm` 高台顶面。v0.2 主干 3 种子仿真均值 **`8.00/12`（峰值 `9/12`）**、`last.pt` **`6.67/12`**。
+
+### 5.2 默认扩展域随机化（`--deploy_dr` 默认开启）扰动仿真测试
+> 注：v0.2 仅在华南虎轮腿（SCUT `wheelbipe_v14_2`）仿真环境中完成测试，暂未部署到实体真机。
+
+在确定性 CPU MuJoCo 环境中注入超出基础仿真假设的扰动（逐帧随机 `14–18 ms` 通信延迟抖动、低扭转摩擦、软接触 `solref`、±20% 转子惯量与关节阻尼偏差），对比基础 DR 模型与默认扩展 DR 模型在核心场景上的存活率与动作平滑度：
+- **基础 DR 模型（`--no_deploy_dr`）**：存活率 `45.8%`，动作差分均值 `0.252`；
+- **默认扩展 DR 模型（`--deploy_dr`，默认）**：存活率 **`70.8%`（`+25.0%`）**，动作差分均值 **`0.171`（`-32.1%`）**，训练耗时仅增加 `+0.3%`（`46.6 s`）。
 
 ---
 
 ## 6. 九款验证轮腿评测包络总览
 
-| 序号 | 机型 ID | 整机质量 | 站立基准 `z_stand` | 轮半径 | 速度包络 | 角速度包络 | 腿高包络 | 25/25 耗时 |
+| 序号 | 机型 ID | 整机质量 | 站立基准 `z_stand` | 轮半径 | 速度包络 | 角速度包络 | 腿高包络 | v0.1 25/25 耗时 |
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 1 | `wheelbipe_v14_2` | 23.30 kg | 29.5 cm | 6.0 cm | `±3.0 m/s` | `±13.0 rad/s` | `20.0–40.0 cm` | **1.50 分钟** |
-| 2 | `rm_seribot` | 14.05 kg | 21.4 cm | 6.0 cm | `±2.4 m/s` | `±7.0 rad/s` | `16.0–27.0 cm` | **1.42 分钟** |
-| 3 | `fudan_infantry_v4` | 18.35 kg | 22.8 cm | 6.0 cm | `±2.5 m/s` | `±8.0 rad/s` | `16.0–30.0 cm` | **1.30 分钟** |
-| 4 | `ddt_tita` | 27.69 kg | 36.6 cm | 9.3 cm | `±2.5 m/s` | `±7.0 rad/s` | `28.0–44.0 cm` | **1.85 分钟** |
-| 5 | `cod_rm2026_balance` | 19.00 kg | 41.8 cm | 5.8 cm | `±2.2 m/s` | `±7.0 rad/s` | `35.5–47.5 cm` | **1.39 分钟** |
-| 6 | `mondo_beni` | 1.68 kg | 11.8 cm | 3.8 cm | `±1.6 m/s` | `±6.5 rad/s` | `8.8–14.8 cm` | **1.20 分钟** |
-| 7 | `limx_tron1_wf` | 22.27 kg | 65.4 cm | 12.7 cm | `±2.8 m/s` | `±7.0 rad/s` | `56.0–80.0 cm` | **1.41 分钟** |
-| 8 | `limx_tron2_wf` | 34.91 kg | 64.3 cm | 10.0 cm | `±2.5 m/s` | `±6.5 rad/s` | `56.0–73.0 cm` | **2.01 分钟** |
-| 9 | `rm_cyclbot` | 24.75 kg | 16.2 cm | 6.75 cm | `±2.5 m/s` | `±7.0 rad/s` | `12.5–19.5 cm` | **1.96 分钟** |
+| 1 | `wheelbipe_v14_2` | 23.30 kg | 29.5 cm | 6.0 cm | `±3.0 m/s` | `±13.0 rad/s` | `20.0–40.0 cm` | 1.50 分钟（v0.2 **46.5 秒**） |
+| 2 | `rm_seribot` | 14.05 kg | 21.4 cm | 6.0 cm | `±2.4 m/s` | `±7.0 rad/s` | `16.0–27.0 cm` | 1.42 分钟 |
+| 3 | `fudan_infantry_v4` | 18.35 kg | 22.8 cm | 6.0 cm | `±2.5 m/s` | `±8.0 rad/s` | `16.0–30.0 cm` | 1.30 分钟 |
+| 4 | `ddt_tita` | 27.69 kg | 36.6 cm | 9.3 cm | `±2.5 m/s` | `±7.0 rad/s` | `28.0–44.0 cm` | 1.85 分钟 |
+| 5 | `cod_rm2026_balance` | 19.00 kg | 41.8 cm | 5.8 cm | `±2.2 m/s` | `±7.0 rad/s` | `35.5–47.5 cm` | 1.39 分钟 |
+| 6 | `mondo_beni` | 1.68 kg | 11.8 cm | 3.8 cm | `±1.6 m/s` | `±6.5 rad/s` | `8.8–14.8 cm` | 1.20 分钟 |
+| 7 | `limx_tron1_wf` | 22.27 kg | 65.4 cm | 12.7 cm | `±2.8 m/s` | `±7.0 rad/s` | `56.0–80.0 cm` | 1.41 分钟 |
+| 8 | `limx_tron2_wf` | 34.91 kg | 64.3 cm | 10.0 cm | `±2.5 m/s` | `±6.5 rad/s` | `56.0–73.0 cm` | 2.01 分钟 |
+| 9 | `rm_cyclbot` | 24.75 kg | 16.2 cm | 6.75 cm | `±2.5 m/s` | `±7.0 rad/s` | `12.5–19.5 cm` | 1.96 分钟 |

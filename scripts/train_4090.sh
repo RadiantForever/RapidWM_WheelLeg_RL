@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# RapidWM_WheelLeg_RL — 通用轮腿世界模型单卡 RTX 4090 训练脚本（WorldModel-BPTT + MuJoCo-Warp）
-# 默认采用实测最优 1.5 分钟极速收敛超参（单卡 RTX 4090 仅占 ~3.6 GB 显存，全量域随机化开启）
+# RapidWM_WheelLeg_RL v0.2 — 通用轮腿世界模型单卡 RTX 4090 训练脚本（WorldModel-BPTT + MuJoCo-Warp）
+# 默认采用 v0.2 主干参数（华南虎轮腿单卡 RTX 4090 1500 轮约 46.6 s / 24.3 ms/iter，约 3.6 GB 显存，默认开启扩展域随机化）
 #
 # 用法示例：
-#   ./scripts/train_4090.sh                                           # 华南虎轮腿（SCUT wheeled-legged_RL）1.5 分钟从零多能力训练
+#   ./scripts/train_4090.sh                                           # 华南虎轮腿（SCUT wheeled-legged_RL）默认训练（26 项含 40 cm 直跳，默认开启扩展 DR）
+#   DEPLOY_DR=0 ./scripts/train_4090.sh                               # 关闭扩展 DR，回退至基础域随机化
 #   ROBOT=mondo_beni TASK=all_in_one_blind_compact ITERS=1000 ./scripts/train_4090.sh  # 紧凑型轮腿（mondo_beni）综合能力训练
 #   ROBOT=ddt_tita TASK=jump_step ITERS=1500 ./scripts/train_4090.sh  # 任意开源轮腿 TOML 一键训练
 #   TASK=flat ITERS=2000 ./scripts/train_4090.sh                      # 纯平地高速/小陀螺/变腿
@@ -25,9 +26,17 @@ WM_BATCH="${WM_BATCH:-1536}"
 PI_BATCH="${PI_BATCH:-512}"
 SEED="${SEED:-1}"
 LOG_DIR="${LOG_DIR:-logs/wm_${ROBOT}_${TASK}}"
+DEPLOY_DR="${DEPLOY_DR:-1}"
 EXTRA_ARGS="${EXTRA_ARGS:-}"
+DEPLOY_ARGS=()
+if [ "${DEPLOY_DR}" = "1" ]; then
+  DEPLOY_ARGS+=(--deploy_dr)
+else
+  DEPLOY_ARGS+=(--no_deploy_dr)
+fi
 
 export PYTORCH_ALLOC_CONF="${PYTORCH_ALLOC_CONF:-expandable_segments:True}"
+export TORCHINDUCTOR_FX_GRAPH_CACHE="${TORCHINDUCTOR_FX_GRAPH_CACHE:-1}"
 
 echo "=== [1/3] RapidWM_WheelLeg_RL (WorldModel-BPTT) | ${ROBOT} / ${TASK} ==="
 "${PYTHON}" -u -m rapidwm_wheelleg.train \
@@ -49,22 +58,31 @@ echo "=== [1/3] RapidWM_WheelLeg_RL (WorldModel-BPTT) | ${ROBOT} / ${TASK} ==="
   --warmup_steps 32 \
   --buffer_steps 300 \
   --wm_batches 3 \
+  --wm_batches_anneal_iter 350 \
+  --wm_batches_late 2 \
   --wm_batch "${WM_BATCH}" \
   --pi_batch "${PI_BATCH}" \
   --wm_hidden "${WM_HIDDEN}" \
   --pi_ema 0.99 \
-  --critic_epochs 3 \
-  --critic_minibatches 2 \
+  --ema_window 0.077 \
+  --muon_wd 0.1 \
+  --wm_guard 5.0 \
+  --v_guard 5.0 \
+  --lr_end_early 120 \
+  --ema_copyback_iter 1100 \
+  --stagger_reset \
+  --critic_epochs 2 \
+  --critic_minibatches 1 \
   --wstream_frac 0.0 \
-  --symmetric --twin_critic --critic_smoothness 1e-3 \
+  --symmetric --compile_policy --twin_critic --critic_channels 4 --critic_bins 51 --critic_ahead 10,20,40 --critic_smoothness 0.0 \
   --adjoint_clip 3.0 --spike_scale 2.0 \
   --wm_body_loss 1.0 --clearance_barrier 0.4 \
   --amp bf16 \
-  --no_compile \
   --ckpt_every 150 \
   --save_snapshots \
   --seed "${SEED}" \
   --log_dir "${LOG_DIR}" \
+  "${DEPLOY_ARGS[@]}" \
   ${EXTRA_ARGS}
 
 CKPT="${LOG_DIR}/best.pt"

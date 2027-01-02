@@ -16,7 +16,7 @@ MAX_STEP_REWARD_PER_SEC = 5.0
 
 
 class XiLayout:
-    """逐环境域随机化向量布局（无弹簧时 dim=7，含弹簧偏置 spring_bias 时 dim=8）。"""
+    """逐环境域随机化向量布局（基础 7 维 + 可选弹簧偏置 1 维 + 可选扩展域随机化 4 维）。"""
 
     def __init__(
         self,
@@ -27,7 +27,7 @@ class XiLayout:
     ):
         self.dr = dr
         self.has_spring = bool(has_spring)
-        self.dim = 8 if self.has_spring else 7
+        self.has_deploy_extras = bool(dr.has_deploy_extras)
         centers = [
             0.5 * (dr.friction[0] + dr.friction[1]),
             0.5 * (dr.mass_scale[0] + dr.mass_scale[1]),
@@ -44,9 +44,20 @@ class XiLayout:
             max(dr.com_offset[1], 1e-3),
             max(dr.com_offset[1], 1e-3),
         ]
+        self.spring_idx = 7 if self.has_spring else -1
         if self.has_spring:
             centers.append(0.0)
             scales.append(max(float(spring_bias_range), 1.0))
+        self.deploy_start = len(centers) if self.has_deploy_extras else -1
+        if self.has_deploy_extras:
+            tor = dr.torsion_scale or (1.0, 1.0)
+            sol = dr.solref_timeconst or (0.02, 0.02)
+            arm = dr.armature_scale or (1.0, 1.0)
+            dmp = dr.damping_scale or (1.0, 1.0)
+            for lo, hi in (tor, sol, arm, dmp):
+                centers.append(0.5 * (lo + hi))
+                scales.append(max(0.5 * (hi - lo), 1e-4))
+        self.dim = len(centers)
         self.center = torch.tensor(centers, dtype=torch.float32, device=device)
         self.scale = torch.tensor(scales, dtype=torch.float32, device=device)
 
@@ -58,6 +69,12 @@ class XiLayout:
         x[:, 0] = 1.0
         x[:, 1] = 1.0
         x[:, 2] = 1.0
+        if self.has_deploy_extras:
+            ds = self.deploy_start
+            x[:, ds + 0] = 1.0
+            x[:, ds + 1] = 0.02
+            x[:, ds + 2] = 1.0
+            x[:, ds + 3] = 1.0
         return x
 
 
@@ -119,7 +136,8 @@ class UniversalMDP:
         self.max_step_reward = MAX_STEP_REWARD_PER_SEC * self.control_dt
         self.z_stand = float(z_stand)
         self.wheel_sincos = bool(robot_cfg.commands.wheel_sincos)
-        self.xi_dim = 8 if robot_cfg.spring.kind != "none" else 7
+        has_sp = robot_cfg.spring.kind != "none" and topo.n_spring > 0
+        self.xi_dim = XiLayout(robot_cfg.dr, has_spring=has_sp, spring_bias_range=robot_cfg.spring.bias_range, device=self.dev).dim
 
         self.act_leg_idx = torch.tensor(topo.act_leg_idx, dtype=torch.long, device=self.dev)
         self.act_wheel_idx = torch.tensor(topo.act_wheel_idx, dtype=torch.long, device=self.dev)
@@ -273,13 +291,13 @@ class UniversalMDP:
         # 释放高度锁定与腿部静止约束，便于机器人在 30 cm 踏面上自由下蹲蓄力或伸展越障。
         hs = [
             self.terrain.ground_height(p[..., 0] + d_s * fwd_x, p[..., 1] + d_s * fwd_y)
-            for d_s in (0.06, 0.14, 0.22, 0.32, 0.43, 0.58)
+            for d_s in (0.06, 0.14, 0.22, 0.32, 0.43, 0.58, 0.72)
         ]
         step_rises = torch.stack([hs[0] - h_g_center] + [hs[k + 1] - hs[k] for k in range(len(hs) - 1)], dim=-1)
         max_local_rise_all = step_rises.max(dim=-1).values
-        max_local_rise_launch = step_rises[..., :5].max(dim=-1).values
+        max_local_rise_launch = step_rises[..., :6].max(dim=-1).values
         total_ahead_rise = torch.stack(hs, dim=-1).max(dim=-1).values - h_g_center
-        step_ahead_h = (torch.stack(hs[:5], dim=-1).max(dim=-1).values - h_g_center).clamp(0.0, 0.44)
+        step_ahead_h = (torch.stack(hs[:6], dim=-1).max(dim=-1).values - h_g_center).clamp(0.0, 0.44)
         climb_vel = (vx_cmd > 0.25) & (vx_cmd <= 2.10) & (total_ahead_rise <= 0.85)
         near_step = climb_vel & (max_local_rise_all >= 0.11) & (max_local_rise_all <= 0.44)
         auto_climb = climb_vel & (max_local_rise_launch >= 0.11) & (max_local_rise_launch <= 0.44)
@@ -344,7 +362,7 @@ class UniversalMDP:
         return (p, R, v, w, q, qd)
 
     def obs(self, S: tuple[torch.Tensor, ...], a_prev: torch.Tensor) -> torch.Tensor:
-        """严格可真机部署的本体感觉 Actor 观测（编码器 + IMU + 上一拍动作）。"""
+        """纯本体感觉 Actor 观测（编码器 + IMU + 上一拍动作，不含特权信息）。"""
         p, R, _, w, q, qd = S
         Rt = R.transpose(-1, -2)
         q_leg = q[..., self.act_leg_idx] - self.q_default_leg
@@ -449,6 +467,7 @@ class UniversalMDP:
         terms: bool = False,
         include_term: bool = True,
         a_prev2: torch.Tensor | None = None,
+        channels: bool = False,
     ):
         c = self.rw
         p, R, v, w, q, qd = S
@@ -560,14 +579,17 @@ class UniversalMDP:
         # 前向速度门控的攀爬与飞坡起跳：静止或低速时保留 45% 下限，避免顶到台阶立面
         # 或落在 30 cm 踏面时停滞卡死，同时仍以前向跃升为主导。
         v_fwd = v_h[..., 0]
+        in_jump = (jump_cmd > 0.1).to(e_lin.dtype)
+        in_air = (jump_cmd >= 0.75).to(e_lin.dtype)
         climb_gate = auto_climb.to(e_lin.dtype) * (0.45 + 0.55 * torch.sigmoid((v_fwd - 0.25) / 0.12))
+        # 在综合盲控（terrain_mode == "all"）下，攀爬抬腿奖励必须由起跳指令门控，避免无指令平地乱跳
+        if self.terrain is not None and self.terrain.terrain_mode == "all":
+            climb_gate = climb_gate * in_jump
         near_step_f = near_step.to(e_lin.dtype)
         fly_gate = fly_crest.to(e_lin.dtype) * torch.sigmoid((v_fwd - 0.95) / 0.20)
         over_pit_f = over_pit.to(e_lin.dtype)
         drop_f = drop_off.to(e_lin.dtype)
 
-        in_jump = (jump_cmd > 0.1).to(e_lin.dtype)
-        in_air = (jump_cmd >= 0.75).to(e_lin.dtype)
         active_jump = torch.maximum(torch.maximum(in_jump, near_step_f), torch.maximum(fly_gate, over_pit_f))
         not_jump = (1.0 - torch.maximum(active_jump, drop_f)).clamp(min=0.0)
         jump_reg_scale = (1.0 - 0.85 * active_jump) * rec_reg_scale
@@ -584,15 +606,27 @@ class UniversalMDP:
         air_cap = max(c.air_clear_cap, 0.65 * self.z_stand)
         wheel_clear = (w_clear_each - self.robot_cfg.wheel_radius).min(dim=-1).values.clamp(0.0, air_cap)
         air_scale = 0.30 / max(self.z_stand, 0.12)
-        vz_up = torch.nn.functional.softplus(v[..., 2], beta=4.0).clamp(max=2.5)
-        need_clear = (step_ahead_h + 0.05).clamp(0.14, 0.46)
+        vz_cap = 3.6 if c.air_clear_cap > 0.42 else 2.5
+        vz_up = torch.nn.functional.softplus(v[..., 2], beta=4.0).clamp(max=vz_cap)
+        need_hi = max(0.46, c.air_clear_cap)
+        need_clear = (step_ahead_h + 0.06).clamp(0.14, need_hi)
         clear_frac = (wheel_clear / need_clear).clamp(0.0, 1.15)
         under_need = torch.sigmoid((need_clear - wheel_clear) / 0.03)
         # 主动爬楼梯时的连续前进奖励（鼓励连续衔接 1 -> 2 -> 3 -> 4 级台阶）
         r_climb_prog = near_step_f * (v_fwd.clamp(0.0, 2.2) / 1.4) * 1.8
         pit_drop = over_pit_f * torch.sigmoid((h_land_ahead - 0.02 - w_xpos[..., 2].min(dim=-1).values) / 0.025)
+        # 高台极限跃升下降着陆瞬间，底盘离台面偏近时衰减收腿奖励，引导及时伸腿缓冲避免磕底
+        if c.air_clear_cap > 0.42:
+            desc_safe = torch.where(
+                v[..., 2] < -0.15,
+                torch.sigmoid((ch_clear - 0.060) / 0.015),
+                torch.ones_like(ch_clear),
+            )
+            tuck_gate = in_air * desc_safe
+        else:
+            tuck_gate = in_air
         r_air = upright_gate * (
-            c.w_air_clear * wheel_clear * air_scale * in_air
+            c.w_air_clear * wheel_clear * air_scale * tuck_gate
             + c.w_jump_vz * in_air * vz_up * torch.sigmoid((h_cmd - h_rel) / 0.04)
             + c.w_climb_clear * clear_frac * climb_gate
             + c.w_climb_vz * vz_up * under_need * climb_gate
@@ -644,8 +678,25 @@ class UniversalMDP:
 
         total = r_lin + r_ang + r_h + r_att + r_fork + r_air + r_reg
         if include_term:
-            total = total + c.w_termination * self.termination(S).to(total.dtype)
+            term_pen = c.w_termination * self.termination(S).to(total.dtype)
+            total = total + term_pen
+        else:
+            term_pen = None
         rew = total * self.control_dt
+        if channels:
+            ch_att = r_att + r_fork + (term_pen if term_pen is not None else 0.0)
+            r_ch = torch.stack((r_lin + r_ang + r_h, ch_att, r_air, r_reg), dim=-1) * self.control_dt
+            if not terms:
+                return rew, r_ch
+            return rew, r_ch, {
+                "e_lin": e_lin,
+                "e_ang": e_ang,
+                "e_height": e_h,
+                "wheel_clear": wheel_clear,
+                "r_lin": r_lin * self.control_dt,
+                "r_ang": r_ang * self.control_dt,
+                "r_h": r_h * self.control_dt,
+            }
         if not terms:
             return rew
         return rew, {

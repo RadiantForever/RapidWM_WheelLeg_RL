@@ -111,7 +111,7 @@ class TestMDPAndTerrain(unittest.TestCase):
         m_arena = mujoco.MjModel.from_xml_path(arena_xml)
         d_arena = mujoco.MjData(m_arena)
         # 将机器人移至远处，确保竖直射线仅命中世界/地形几何体（bodyid == 0）
-        d_arena.qpos[0:3] = [0.0, -50.0, 2.0]
+        d_arena.qpos[0:3] = [0.0, -70.0, 2.0]
         mujoco.mj_forward(m_arena, d_arena)
 
         terrain = ArenaTerrain.from_step_heights(jcfg["step_heights"], device="cpu", terrain_mode="all", z_stand=table.z_stand)
@@ -134,6 +134,8 @@ class TestMDPAndTerrain(unittest.TestCase):
             (0.85, 19.5),
             (0.45, -19.5),
             (5.0, 0.0),
+            (0.50, 51.0),
+            (0.50, -51.0),
         ]
         geomgroup = np.ones(6, dtype=np.uint8)
         geomid_out = np.zeros(1, dtype=np.int32)

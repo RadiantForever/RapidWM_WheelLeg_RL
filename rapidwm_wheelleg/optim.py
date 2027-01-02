@@ -1,4 +1,4 @@
-"""MuonAdam 优化器（支持回退至 AdamW）、ActionLayout 分组梯度裁剪钩子与 BoostCosineSchedule 学习率调度器。"""
+"""FlatAdam、MuonAdam 优化器、LossSpikeGuard 尖峰守卫、ActionLayout 分组梯度裁剪钩子与 BoostCosineSchedule。"""
 
 from __future__ import annotations
 
@@ -165,7 +165,7 @@ def apply_grouped_grad_hook(
 
 @dataclass(frozen=True)
 class BoostCosineSchedule:
-    """预热 -> 前期加速保持 -> 余弦衰减学习率调度器，同时提供信赖域下限缩放曲线。"""
+    """预热 -> 前期加速保持 -> 余弦衰减学习率调度器（支持提前落底收尾），同时提供信赖域下限缩放曲线。"""
 
     base_lr: float
     total_iters: int
@@ -174,6 +174,7 @@ class BoostCosineSchedule:
     boost_hold: int = 300
     lr_floor: float = 0.05
     trust_step_floor: float = 0.30
+    end_early: int = 0
 
     def lr_at(self, it: int) -> float:
         i = max(0, int(it))
@@ -183,7 +184,8 @@ class BoostCosineSchedule:
         hold_end = w + max(0, self.boost_hold)
         if i <= hold_end:
             return self.base_lr * self.boost_factor
-        decay_span = max(1, self.total_iters - hold_end)
+        eff_total = max(hold_end + 1, self.total_iters - max(0, int(self.end_early)))
+        decay_span = max(1, eff_total - hold_end)
         frac = min(max((i - hold_end) / decay_span, 0.0), 1.0)
         peak = self.boost_factor
         return self.base_lr * (self.lr_floor + (peak - self.lr_floor) * 0.5 * (1.0 + math.cos(math.pi * frac)))
@@ -191,6 +193,164 @@ class BoostCosineSchedule:
     def trust_scale(self, it: int) -> float:
         frac = min(max(it / max(self.total_iters, 1), 0.0), 1.0)
         return self.trust_step_floor + (1.0 - self.trust_step_floor) * 0.5 * (1.0 + math.cos(math.pi * frac))
+
+
+class LossSpikeGuard:
+    """驻留设备端的零同步 5× EMA Loss 尖峰跳过守卫（完全兼容 CUDA Graph）。"""
+
+    def __init__(
+        self,
+        mult: float = 5.0,
+        beta: float = 0.98,
+        warmup: int = 20,
+        device: str | torch.device = "cpu",
+    ):
+        self.mult = float(mult)
+        self.beta = float(beta)
+        self.warmup = max(1, int(warmup))
+        self.device = torch.device(device)
+        self.ema = torch.zeros((), dtype=torch.float32, device=self.device)
+        self.count = torch.zeros((), dtype=torch.int64, device=self.device)
+        self.skips = torch.zeros((), dtype=torch.int64, device=self.device)
+
+    @torch.no_grad()
+    def check_and_update(self, loss: torch.Tensor, grad_norm: torch.Tensor) -> torch.Tensor:
+        """若 loss 与 grad_norm 有限且未超 ``mult * ema`` 返回 True 并更新 EMA，否则返回 False 跳过本步更新。"""
+        lv = loss.detach().float()
+        gn = grad_norm.detach().float()
+        fin = torch.isfinite(lv) & torch.isfinite(gn)
+        if self.mult <= 0.0:
+            ok = fin
+        else:
+            ready = (self.count >= self.warmup) & (self.ema > 1e-8)
+            not_spike = (~ready) | (lv <= self.mult * self.ema)
+            ok = fin & not_spike
+        first = self.count == 0
+        next_ema = torch.where(first, lv, self.beta * self.ema + (1.0 - self.beta) * lv)
+        self.ema.copy_(torch.where(ok, next_ema, self.ema))
+        self.count.add_(ok.to(torch.int64))
+        self.skips.add_((~ok).to(torch.int64))
+        return ok
+
+    def state_dict(self) -> dict:
+        return {"ema": self.ema.clone(), "count": self.count.clone(), "skips": self.skips.clone()}
+
+    def load_state_dict(self, sd: dict) -> None:
+        if "ema" in sd:
+            self.ema.copy_(sd["ema"].to(self.device))
+        if "count" in sd:
+            self.count.copy_(sd["count"].to(self.device))
+        if "skips" in sd:
+            self.skips.copy_(sd["skips"].to(self.device))
+
+
+class FlatAdam:
+    """单一连续显存块扁平 Adam（零同步 ok 门控、低核启动开销、原生兼容 CUDA Graph）。"""
+
+    def __init__(
+        self,
+        params,
+        lr: float = 1e-3,
+        betas: tuple[float, float] = (0.9, 0.999),
+        eps: float = 1e-8,
+        weight_decay: float = 0.0,
+    ):
+        plist = [p for p in params if p.requires_grad]
+        if not plist:
+            raise ValueError("FlatAdam requires at least one trainable parameter")
+        self.params = plist
+        self.beta1 = float(betas[0])
+        self.beta2 = float(betas[1])
+        self.eps = float(eps)
+        self.weight_decay = float(weight_decay)
+
+        dev = plist[0].device
+        dtype = plist[0].dtype
+        self.device = dev
+        total = sum(p.numel() for p in plist)
+        self.flat = torch.empty(total, dtype=dtype, device=dev)
+        self.gflat = torch.zeros(total, dtype=dtype, device=dev)
+        self.m = torch.zeros(total, dtype=dtype, device=dev)
+        self.v = torch.zeros(total, dtype=dtype, device=dev)
+        self.step_t = torch.zeros((), dtype=torch.float32, device=dev)
+        self.lr_t = torch.tensor(float(lr), dtype=torch.float32, device=dev)
+        self.beta1_t = torch.tensor(self.beta1, dtype=torch.float32, device=dev)
+        self.beta2_t = torch.tensor(self.beta2, dtype=torch.float32, device=dev)
+
+        self._slices: list[tuple[int, int]] = []
+        off = 0
+        with torch.no_grad():
+            for p in plist:
+                n = p.numel()
+                self.flat[off : off + n].copy_(p.detach().reshape(-1))
+                p.data = self.flat[off : off + n].view_as(p)
+                self._slices.append((off, off + n))
+                off += n
+        # 兼容外部通过 opt.param_groups 读写 lr 的接口
+        self.param_groups = [{"params": self.params, "lr": self.lr_t}]
+
+    def zero_grad(self, set_to_none: bool = True) -> None:
+        for p in self.params:
+            if set_to_none:
+                p.grad = None
+            elif p.grad is not None:
+                p.grad.zero_()
+
+    @torch.no_grad()
+    def set_lr(self, lr: float) -> None:
+        self.lr_t.fill_(float(lr))
+
+    @torch.no_grad()
+    def step(self, ok: torch.Tensor | None = None) -> None:
+        self.gflat.zero_()
+        for p, (s, e) in zip(self.params, self._slices):
+            if p.grad is not None:
+                self.gflat[s:e].copy_(p.grad.reshape(-1))
+
+        g = self.gflat
+        next_step = self.step_t + 1.0
+        next_m = self.m * self.beta1 + g * (1.0 - self.beta1)
+        next_v = self.v * self.beta2 + g.pow(2) * (1.0 - self.beta2)
+        bc1 = 1.0 - torch.pow(self.beta1_t, next_step)
+        bc2 = 1.0 - torch.pow(self.beta2_t, next_step)
+        step_size = self.lr_t / bc1
+        denom = (next_v / bc2).sqrt() + self.eps
+        upd = -step_size * (next_m / denom)
+        if self.weight_decay > 0.0:
+            next_flat = self.flat * (1.0 - self.lr_t * self.weight_decay) + upd
+        else:
+            next_flat = self.flat + upd
+
+        if ok is None:
+            self.step_t.copy_(next_step)
+            self.m.copy_(next_m)
+            self.v.copy_(next_v)
+            self.flat.copy_(next_flat)
+        else:
+            ok_b = ok.to(dtype=torch.bool, device=self.device)
+            self.step_t.copy_(torch.where(ok_b, next_step, self.step_t))
+            self.m.copy_(torch.where(ok_b, next_m, self.m))
+            self.v.copy_(torch.where(ok_b, next_v, self.v))
+            self.flat.copy_(torch.where(ok_b, next_flat, self.flat))
+
+    def state_dict(self) -> dict:
+        return {
+            "kind": "FlatAdam",
+            "m": self.m.clone(),
+            "v": self.v.clone(),
+            "step_t": self.step_t.clone(),
+            "lr": float(self.lr_t.item()),
+        }
+
+    def load_state_dict(self, sd: dict) -> None:
+        if sd.get("kind") != "FlatAdam":
+            # 兼容从旧 torch.optim.Adam 检查点恢复：平滑跳过优化器动量但不报错
+            return
+        self.m.copy_(sd["m"].to(device=self.device, dtype=self.m.dtype))
+        self.v.copy_(sd["v"].to(device=self.device, dtype=self.v.dtype))
+        self.step_t.copy_(sd["step_t"].to(device=self.device, dtype=self.step_t.dtype))
+        if "lr" in sd:
+            self.lr_t.fill_(float(sd["lr"]))
 
 
 class MuonAdam:
@@ -205,12 +365,13 @@ class MuonAdam:
         fused: bool = True,
         capturable: bool = False,
         use_muon: bool = True,
+        weight_decay: float = 0.0,
     ):
-        hidden_ids = {
-            id(layer.weight)
-            for mlp in mlps
-            for layer in [m for m in mlp.modules() if isinstance(m, nn.Linear)][1:-1]
-        }
+        hidden_ids: set[int] = set()
+        for mlp in mlps:
+            lin_layers = [m for m in mlp.modules() if isinstance(m, nn.Linear)]
+            for layer in lin_layers[1:-1]:
+                hidden_ids.add(id(layer.weight))
         muon_params = [p for p in model.parameters() if id(p) in hidden_ids and p.requires_grad and p.ndim == 2]
         adam_params = [p for p in model.parameters() if id(p) not in hidden_ids and p.requires_grad]
 
@@ -219,13 +380,14 @@ class MuonAdam:
         self.capturable = bool(capturable and dev.type == "cuda")
         has_muon = bool(use_muon and muon_params and hasattr(torch.optim, "Muon"))
         self.using_muon = has_muon
+        self.muon_wd = float(weight_decay)
 
         lr_val = torch.tensor(float(lr), device=dev) if self.capturable else float(lr)
         if has_muon:
             self.muon = torch.optim.Muon(
                 muon_params,
                 lr=lr_val.clone() if isinstance(lr_val, torch.Tensor) else lr_val,
-                weight_decay=0.0,
+                weight_decay=self.muon_wd,
                 adjust_lr_fn="match_rms_adamw",
             )
             self.adam = torch.optim.Adam(
@@ -242,7 +404,7 @@ class MuonAdam:
                 all_p,
                 lr=lr_val,
                 betas=betas,
-                weight_decay=1e-4,
+                weight_decay=max(self.muon_wd, 1e-4),
                 fused=can_fused,
                 capturable=self.capturable,
             )
@@ -286,6 +448,10 @@ class MuonAdam:
                     g["ns_steps"],
                     g["eps"],
                 )
+                wd = float(g.get("weight_decay", 0.0))
+                if wd > 0.0:
+                    decay_f = 1.0 - g["lr"] * wd
+                    p.mul_(decay_f if ok is None else torch.where(ok, decay_f, 1.0))
                 d = upd.to(p.dtype) * (g["lr"] * -_adjust_lr(1.0, g["adjust_lr_fn"], p.shape))
                 p.add_(d if ok is None else torch.where(ok, d, 0.0))
 

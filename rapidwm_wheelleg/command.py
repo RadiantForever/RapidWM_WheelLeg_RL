@@ -126,6 +126,25 @@ def _write_height_wave(
     block[t : t + n, 3] = wave.clamp(h_lo, h_hi)
 
 
+def extended_jump_peak_range(z_stand: float, base_peak_range: tuple[float, float]) -> tuple[float, float]:
+    """将跳跃指令峰值上限扩展至可一次性直跳 40 cm 单级台阶所需的高度（小机型按站高缩放）。"""
+    sc = 1.0 if z_stand >= 0.20 else min(1.0, max(0.36, float(z_stand) / 0.27))
+    pk_hi_40 = max(float(base_peak_range[1]), round(float(z_stand) + 0.48 * sc, 3))
+    return (float(base_peak_range[0]), pk_hi_40)
+
+
+def _sample_jump_peak_and_land(cfg: dict, g: torch.Generator, prefer_high: bool = False) -> tuple[float, float]:
+    lo, hi = cfg["peak"]
+    if prefer_high and _u_rand(g, 0.0, 1.0) < 0.50:
+        mid = 0.5 * (lo + hi)
+        h_pk = _u_rand(g, mid, hi)
+    else:
+        h_pk = _u_rand(g, lo, hi)
+    hi_std = float(cfg.get("peak_hi_std", hi))
+    h_land = float(cfg.get("h_land_hi", cfg["h_land"])) if h_pk > hi_std + 1e-4 else float(cfg["h_land"])
+    return h_pk, h_land
+
+
 def _aio_mode_terrain(block: torch.Tensor, t: int, n: int, cfg: dict, g: torch.Generator) -> None:
     vx_hi, (h_lo, h_hi) = cfg["vx_hi"], cfg["height"]
     h_mid_lo = h_lo + 0.20 * (h_hi - h_lo)
@@ -138,9 +157,10 @@ def _aio_mode_terrain(block: torch.Tensor, t: int, n: int, cfg: dict, g: torch.G
     vx = _u_rand(g, 0.67 * vx_hi, vx_hi) if _u_rand(g, 0.0, 1.0) < 0.40 else _u_rand(g, 0.30 * vx_hi, vx_hi)
     hb = _u_rand(g, h_mid_lo, h_hi)
     block[t : t + n, 0], block[t : t + n, 2], block[t : t + n, 3] = vx, _u_rand(g, -0.45, 0.45), hb
-    if n >= 90 and _u_rand(g, 0.0, 1.0) < 0.45:
-        jt = t + int(torch.randint(25, n - 55, (1,), generator=g).item())
-        inject_jump_pulse(block, jt, hb, _u_rand(g, *cfg["peak"]), h_crouch=cfg["h_crouch"], h_land=cfg["h_land"], air_steps=cfg["air_steps"])
+    if n >= 90 and _u_rand(g, 0.0, 1.0) < 0.60:
+        jt = t + int(torch.randint(18, n - 55, (1,), generator=g).item())
+        h_pk, h_land = _sample_jump_peak_and_land(cfg, g, prefer_high=True)
+        inject_jump_pulse(block, jt, hb, h_pk, h_crouch=cfg["h_crouch"], h_land=h_land, air_steps=cfg["air_steps"])
 
 
 def _aio_mode_spin_trans(block: torch.Tensor, t: int, n: int, cfg: dict, g: torch.Generator) -> None:
@@ -177,10 +197,12 @@ def _aio_mode_jump(block: torch.Tensor, t: int, n: int, cfg: dict, g: torch.Gene
     block[t : t + n, 0], block[t : t + n, 2], block[t : t + n, 3] = vx, wz, hb
     if n >= 75:
         jt = t + int(torch.randint(20, min(65, n - 50) + 1, (1,), generator=g).item())
-        end1 = inject_jump_pulse(block, jt, hb, _u_rand(g, *cfg["peak"]), h_crouch=cfg["h_crouch"], h_land=cfg["h_land"], air_steps=cfg["air_steps"])
+        h_pk1, h_land1 = _sample_jump_peak_and_land(cfg, g, prefer_high=False)
+        end1 = inject_jump_pulse(block, jt, hb, h_pk1, h_crouch=cfg["h_crouch"], h_land=h_land1, air_steps=cfg["air_steps"])
         gap2 = int(torch.randint(0, 17, (1,), generator=g).item())
         if t + n - (end1 + gap2) >= 52 and _u_rand(g, 0.0, 1.0) < 0.65:
-            inject_jump_pulse(block, end1 + gap2, hb, _u_rand(g, *cfg["peak"]), h_crouch=cfg["h_crouch"], h_land=cfg["h_land"], air_steps=cfg["air_steps"])
+            h_pk2, h_land2 = _sample_jump_peak_and_land(cfg, g, prefer_high=False)
+            inject_jump_pulse(block, end1 + gap2, hb, h_pk2, h_crouch=cfg["h_crouch"], h_land=h_land2, air_steps=cfg["air_steps"])
 
 
 def _aio_mode_agile_flat(block: torch.Tensor, t: int, n: int, cfg: dict, g: torch.Generator) -> None:
@@ -214,9 +236,10 @@ def _aio_mode_tall_stair(block: torch.Tensor, t: int, n: int, cfg: dict, g: torc
     vx = _u_rand(g, 0.25 * vx_hi, 0.72 * vx_hi)
     hb = _u_rand(g, 0.5 * (h_lo + h_hi), h_hi)
     block[t : t + n, 0], block[t : t + n, 2], block[t : t + n, 3] = vx, _u_rand(g, -0.25, 0.25), hb
-    if n >= 80 and _u_rand(g, 0.0, 1.0) < 0.30:
+    if n >= 80 and _u_rand(g, 0.0, 1.0) < 0.35:
         jt = t + int(torch.randint(15, n - 50, (1,), generator=g).item())
-        inject_jump_pulse(block, jt, hb, _u_rand(g, *cfg["peak"]), h_crouch=cfg["h_crouch"], h_land=cfg["h_land"], air_steps=cfg["air_steps"])
+        h_pk, h_land = _sample_jump_peak_and_land(cfg, g, prefer_high=True)
+        inject_jump_pulse(block, jt, hb, h_pk, h_crouch=cfg["h_crouch"], h_land=h_land, air_steps=cfg["air_steps"])
 
 
 _AIO_MODE_FNS = (
@@ -400,8 +423,10 @@ class CommandLib:
         seed: int = 0,
         drill_mode: bool = False,
         air_steps: int = 16,
+        h_land_hi: float | None = None,
+        peak_hi_std: float | None = None,
     ) -> "CommandLib":
-        """全能力 5 维指令库：覆盖高速冲刺、高速小陀螺、小陀螺平移、高腿上台阶与高跳。"""
+        """全能力 5 维指令库：覆盖高速冲刺、高速小陀螺、小陀螺平移、高腿上台阶、高跳与 40 cm 单级直跳。"""
         g = torch.Generator(device="cpu").manual_seed(seed)
         cfg = {
             "lin_vel_x": lin_vel_x,
@@ -411,7 +436,9 @@ class CommandLib:
             "height": height,
             "h_crouch": h_crouch,
             "h_land": h_land,
+            "h_land_hi": float(h_land_hi) if h_land_hi is not None else float(h_land),
             "peak": jump_peak_range,
+            "peak_hi_std": float(peak_hi_std) if peak_hi_std is not None else float(jump_peak_range[1]),
             "air_steps": int(air_steps),
             "dt": control_dt,
             "drill": bool(drill_mode),

@@ -93,9 +93,9 @@ class TestEndToEndPipeline(unittest.TestCase):
             ev = evaluate_policy(last_pt, seconds=0.4)
             self.assertEqual(ev["robot"], robot)
             self.assertEqual(ev["task"], task)
-            self.assertIn(ev["num_scenarios"], (16, 18, 24, 25))
+            self.assertIn(ev["num_scenarios"], (16, 18, 24, 25, 26))
             if task == "all_in_one_blind":
-                self.assertEqual(ev["num_scenarios"], 25)
+                self.assertEqual(ev["num_scenarios"], 26)
                 scen_names = {s["name"] for s in ev["scenarios"]}
                 self.assertIn("spin_ultra", scen_names)
                 self.assertIn("ramp_steep_down", scen_names)
@@ -103,6 +103,7 @@ class TestEndToEndPipeline(unittest.TestCase):
                 self.assertIn("stair_gentle_up", scen_names)
                 self.assertIn("fly_ramp_speed", scen_names)
                 self.assertIn("climb_2step_80cm_cmd", scen_names)
+                self.assertIn("jump_step_40cm", scen_names)
                 self.assertIn("jump_beam", scen_names)
 
             exp_dir = os.path.join(td, "exported")
@@ -251,7 +252,7 @@ class TestEndToEndPipeline(unittest.TestCase):
         )
         _, _, names, _, _ = build_all_in_one_eval_suite(wb, table.z_stand, terrain, jcfg, steps=10)
         timeline_names = [s for g in CAPABILITY_GROUPS for s in g["scenarios"]]
-        self.assertEqual(len(names), 25)
+        self.assertEqual(len(names), 26)
         self.assertEqual(set(names), set(timeline_names))
 
 

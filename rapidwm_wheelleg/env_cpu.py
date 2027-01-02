@@ -42,6 +42,7 @@ class CpuWheelEnv(BaseWheelEnv):
         air_reset_tilt_rad: float = 0.0,
         fall_reset_prob: float = 0.0,
         recovery_mode: bool = False,
+        stagger_reset: bool = False,
     ):
         super().__init__(
             num_envs=num_envs,
@@ -65,6 +66,7 @@ class CpuWheelEnv(BaseWheelEnv):
             air_reset_tilt_rad=air_reset_tilt_rad,
             fall_reset_prob=fall_reset_prob,
             recovery_mode=recovery_mode,
+            stagger_reset=stagger_reset,
         )
         self.base_m = prepare_mj_model(xml_path, robot_cfg, topo)
         self.monitor_geom_ids = resolve_monitor_geom_ids(self.base_m, robot_cfg, topo)
@@ -104,12 +106,29 @@ class CpuWheelEnv(BaseWheelEnv):
                 for aid in self.topo.policy_act_ids:
                     m.actuator_gainprm[aid, 0] *= ps
                     m.actuator_biasprm[aid, 1:3] *= ps
+                extra_vals: list[float] = []
+                if self.xi_layout.has_deploy_extras:
+                    tor = float(rng.uniform(*dr.torsion_scale)) if dr.torsion_scale is not None else 1.0
+                    sol = float(rng.uniform(*dr.solref_timeconst)) if dr.solref_timeconst is not None else 0.02
+                    arm = float(rng.uniform(*dr.armature_scale)) if dr.armature_scale is not None else 1.0
+                    dmp = float(rng.uniform(*dr.damping_scale)) if dr.damping_scale is not None else 1.0
+                    if dr.torsion_scale is not None:
+                        m.geom_friction[:, 1] *= tor
+                    if dr.solref_timeconst is not None:
+                        pos_mask = m.geom_solref[:, 0] > 0.0
+                        m.geom_solref[pos_mask, 0] = sol
+                    if dr.armature_scale is not None:
+                        m.dof_armature[self.v_adr_np] *= arm
+                    if dr.damping_scale is not None:
+                        m.dof_damping[self.v_adr_np] *= dmp
+                    extra_vals = [tor, sol, arm, dmp]
                 d = mujoco.MjData(m)
                 mujoco.mj_setConst(m, d)
 
                 vals = [fr, ms, ps, float(d_sub), float(com_off[0]), float(com_off[1]), float(com_off[2])]
                 if self.has_spring:
                     vals.append(float(rng.uniform(-self.robot_cfg.spring.bias_range, self.robot_cfg.spring.bias_range)))
+                vals.extend(extra_vals)
                 self.xi[i] = torch.tensor(vals, dtype=torch.float32, device=self.device)
                 self.delay_substeps[i] = d_sub
             else:
@@ -209,7 +228,7 @@ class CpuWheelEnv(BaseWheelEnv):
             self.datas[i].qvel[3:6] += dw[i]
 
     def copy_sim_states(self, src_ids: torch.Tensor, dst_ids: torch.Tensor) -> None:
-        """将 src_ids 的物理 MuJoCo 状态（qpos、qvel、热启动缓存）复制到 dst_ids（供 PairedLocalSearch 使用）。"""
+        """将 src_ids 的物理 MuJoCo 状态（qpos、qvel、热启动缓存）复制到 dst_ids（用于同起点状态复制）。"""
         s_np = src_ids.detach().cpu().numpy()
         d_np = dst_ids.detach().cpu().numpy()
         for s_i, d_i in zip(s_np, d_np):

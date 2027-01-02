@@ -184,6 +184,7 @@ class BaseWheelEnv(ABC):
         air_reset_tilt_rad: float = 0.0,
         fall_reset_prob: float = 0.0,
         recovery_mode: bool = False,
+        stagger_reset: bool = False,
     ):
         self.N = int(num_envs)
         self.robot_cfg = robot_cfg
@@ -209,6 +210,7 @@ class BaseWheelEnv(ABC):
         self.air_reset_tilt_rad = max(0.0, float(air_reset_tilt_rad))
         self.fall_reset_prob = max(0.0, min(1.0, float(fall_reset_prob)))
         self.recovery_mode = bool(recovery_mode)
+        self.stagger_reset = bool(stagger_reset) and (not self.eval_mode)
         self.obstacle_drill = bool(getattr(mdp.task_cfg, "obstacle_drill", False))
         self.has_spring = robot_cfg.spring.kind != "none" and topo.n_spring > 0
         self.gen = torch.Generator(device=self.device).manual_seed(seed)
@@ -250,6 +252,7 @@ class BaseWheelEnv(ABC):
         # 回合状态与统计追踪器
         self.f = torch.zeros(self.N, dtype=torch.long, device=self.device)
         self.ep_step = torch.zeros(self.N, dtype=torch.long, device=self.device)
+        self.env_max_steps = torch.full((self.N,), self.max_episode_steps, dtype=torch.long, device=self.device)
         self.start_bin = torch.zeros(self.N, dtype=torch.long, device=self.device)
         self.a_prev = torch.zeros(self.N, topo.na, dtype=torch.float32, device=self.device)
         self.a_prev2 = torch.zeros(self.N, topo.na, dtype=torch.float32, device=self.device)
@@ -273,7 +276,7 @@ class BaseWheelEnv(ABC):
         self._nom_q = torch.tensor(reset_table.q_stand, dtype=torch.float32, device=self.device)
         self._nom_z = float(reset_table.z_stand)
         self._ident_quat = torch.tensor([1.0, 0.0, 0.0, 0.0], dtype=torch.float32, device=self.device)
-        if terrain is not None and terrain.terrain_mode == "all" and len(cmd.names) >= 6:
+        if terrain is not None and terrain.terrain_mode in ("all", "step40") and len(cmd.names) >= 6:
             fwd_mods = (0, 5) if self.obstacle_drill else (0, 3, 5)
             fwd_list = [i for i in range(len(cmd.names)) if i % 6 in fwd_mods]
             self._fwd_clips = torch.tensor(fwd_list, dtype=torch.long, device=self.device)
@@ -504,6 +507,11 @@ class BaseWheelEnv(ABC):
         self.f.copy_(torch.where(mask, frames_n, self.f))
         self.start_bin.copy_(torch.where(mask, bins_n, self.start_bin))
         self.ep_step.masked_fill_(mask, 0)
+        if self.stagger_reset and self.max_episode_steps >= 4:
+            # 跌倒/截断复位后随机错峰最大回合步数 [0.5T, T]，避免全环境同步截断引发回放分布抖动
+            lo_s = max(2, self.max_episode_steps // 2)
+            rand_max = torch.randint(lo_s, self.max_episode_steps + 1, (self.N,), device=self.device)
+            self.env_max_steps.copy_(torch.where(mask, rand_max, self.env_max_steps))
         self.a_prev.masked_fill_(m1, 0.0)
         self.a_prev2.masked_fill_(m1, 0.0)
         self.ep_disc_ret.masked_fill_(mask, 0.0)
@@ -561,7 +569,18 @@ class BaseWheelEnv(ABC):
         kp_eff = self.kp_base.unsqueeze(0) * ps
         kd_eff = self.kd_base.unsqueeze(0) * ps
         kv_eff = self.kv_base.unsqueeze(0) * ps
-        d_idx = self.delay_substeps.clamp(0, self.max_delay)
+        if self.dr.delay_per_step and self.max_delay > 0:
+            d_lo = max(0, int(self.dr.delay_substeps[0]))
+            d_hi = max(d_lo, int(self.dr.delay_substeps[1]))
+            # 在每回合基准延迟上叠加逐控制步 ±1 子步（±2 ms）小幅抖动，兼顾 0 ms 标称平稳性与高延迟鲁棒性
+            jitter = torch.randint(-1, 2, (self.N,), device=self.device)
+            d_rand = (self.delay_substeps + jitter).clamp(d_lo, d_hi)
+            # 回合首步 (ep_step == 0) 无动作延迟，避免读取复位清零后的旧缓冲
+            d_idx = torch.where(self.ep_step == 0, torch.zeros_like(d_rand), d_rand).clamp(0, self.max_delay)
+            self.xi[:, 3].copy_(d_idx.float())
+            xi_cur = self.xi.clone()
+        else:
+            d_idx = self.delay_substeps.clamp(0, self.max_delay)
         spring_bias = self.xi[:, 7:8] if self.has_spring else None
 
         for _ in range(self.decim):
@@ -623,7 +642,7 @@ class BaseWheelEnv(ABC):
             term = term_state | contact_hit
 
         self.ep_step.add_(1)
-        trunc = (self.ep_step >= self.max_episode_steps) | (f1 >= clip_end)
+        trunc = (self.ep_step >= self.env_max_steps) | (f1 >= clip_end)
         done = term | trunc
 
         self.ep_disc_ret.add_((self.gamma ** (self.ep_step.float() - 1.0)) * rew)

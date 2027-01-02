@@ -145,6 +145,42 @@ class DRConfig:
     push_vel_xy: float = 0.45
     push_ang_xy: float = 0.55
     push_gate_min_up_z: float = 0.85
+    # 扩展域随机化参数（训练脚本默认由 --deploy_dr 开启，可用 --no_deploy_dr 关闭）
+    torsion_scale: tuple[float, float] | None = None
+    solref_timeconst: tuple[float, float] | None = None
+    armature_scale: tuple[float, float] | None = None
+    damping_scale: tuple[float, float] | None = None
+    delay_per_step: bool = False
+
+    @property
+    def has_deploy_extras(self) -> bool:
+        return (
+            self.torsion_scale is not None
+            or self.solref_timeconst is not None
+            or self.armature_scale is not None
+            or self.damping_scale is not None
+        )
+
+    def with_deploy_dr(self) -> "DRConfig":
+        """返回开启扩展域随机化（扭转摩擦、软接触时间常数、关节惯量/阻尼与 0–16 ms 回合基准 + 逐控制步 ±2 ms 延迟抖动）的新配置。"""
+        d_lo = max(0, int(self.delay_substeps[0]))
+        d_hi = max(8, int(self.delay_substeps[1]))
+        return DRConfig(
+            friction=self.friction,
+            mass_scale=self.mass_scale,
+            pd_scale=self.pd_scale,
+            delay_substeps=(d_lo, d_hi),
+            com_offset=self.com_offset,
+            push_interval_s=self.push_interval_s,
+            push_vel_xy=self.push_vel_xy,
+            push_ang_xy=self.push_ang_xy,
+            push_gate_min_up_z=self.push_gate_min_up_z,
+            torsion_scale=self.torsion_scale or (0.10, 1.00),
+            solref_timeconst=self.solref_timeconst or (0.010, 0.030),
+            armature_scale=self.armature_scale or (0.80, 1.20),
+            damping_scale=self.damping_scale or (0.80, 1.20),
+            delay_per_step=True,
+        )
 
 
 @dataclass(frozen=True)
@@ -527,6 +563,11 @@ def robot_config_from_dict(data: dict[str, Any], source_toml: str = "") -> Robot
         push_vel_xy=float(dr_d.get("push_vel_xy", 0.45)),
         push_ang_xy=float(dr_d.get("push_ang_xy", 0.55)),
         push_gate_min_up_z=float(dr_d.get("push_gate_min_up_z", 0.85)),
+        torsion_scale=_pair_f(dr_d.get("torsion_scale"), (0.10, 1.00)) if dr_d.get("torsion_scale") is not None else None,
+        solref_timeconst=_pair_f(dr_d.get("solref_timeconst"), (0.010, 0.030)) if dr_d.get("solref_timeconst") is not None else None,
+        armature_scale=_pair_f(dr_d.get("armature_scale"), (0.80, 1.20)) if dr_d.get("armature_scale") is not None else None,
+        damping_scale=_pair_f(dr_d.get("damping_scale"), (0.80, 1.20)) if dr_d.get("damping_scale") is not None else None,
+        delay_per_step=bool(dr_d.get("delay_per_step", False)),
     )
     jphys_cfg = JointPhysicsConfig(
         default_armature=float(jphys_d["default_armature"]) if jphys_d.get("default_armature") is not None else None,

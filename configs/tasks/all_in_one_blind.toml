@@ -1,6 +1,6 @@
 # 多能力综合运动与越障任务：
 # 平地高速行驶（±3.0 m/s）+ 高速小陀螺（±13 rad/s）及陀螺平移 + 全行程变腿高（0.20-0.40 m）+
-# 高跳（0.46-0.62 m）+ 15-40 cm 下台阶 + 10°/24° 斜坡 + 2.5/4.0 cm 可滚爬阶梯 + 减速带 + 崎岖地形。
+# 高跳（含单次 40 cm 垂直台阶直跳）+ 15-40 cm 下台阶 + 10°/24° 斜坡 + 2.5/4.0 cm 可滚爬阶梯 + 减速带 + 崎岖地形。
 
 [task]
 name = "all_in_one_blind"
@@ -25,9 +25,12 @@ sigma_height = 0.0005
 sigma_jump_height = 0.05
 w_height_sq = -1.0
 sigma_height_sq = 15.0
-w_air_clear = 44.0
-air_clear_cap = 0.36
-w_jump_vz = 3.5
+w_air_clear = 58.0
+air_clear_cap = 0.48
+w_jump_vz = 6.5
+w_climb_clear = 26.0
+w_climb_vz = 4.5
+w_chassis_guard = 10.0
 w_roll_exp = 0.85
 sigma_roll = 0.025
 w_pitch_exp = 0.85

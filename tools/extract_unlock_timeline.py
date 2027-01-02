@@ -14,6 +14,7 @@
   7. 连续缓阶梯通行
   8. 上/跳两级等高台阶（两级等高 · 间隔 80 cm）
   9. 跳跃跨越横板障碍（27×35 cm 横板）
+  10. 单级 40 cm 垂直台阶直跳（v0.2 新增）
 
 用法示例：
   python tools/extract_unlock_timeline.py --log_dir logs/repro_wheelbipe_v14_2
@@ -85,6 +86,13 @@ CAPABILITY_GROUPS: tuple[dict, ...] = (
         "scenarios": ("jump_beam",),
         "min_dist_m": {"jump_beam": 1.60},
     },
+    {
+        "id": "single_step_40",
+        "zh_name": "单级 40 cm 垂直台阶直跳",
+        "scenarios": ("jump_step_40cm",),
+        "min_dz_m": {"jump_step_40cm": 0.38},
+        "min_dist_m": {"jump_step_40cm": 1.15},
+    },
 )
 
 
@@ -136,6 +144,12 @@ def _scaled_thresholds(name: str, grp: dict, z_stand: float) -> tuple[float | No
     """按 terrain.py 同源比例因子缩放越障爬升与推进验收门槛（z_stand >= 0.27 m 保持 1:1 全尺寸基准）。"""
     min_dz = (grp.get("min_dz_m") or {}).get(name)
     min_dist = (grp.get("min_dist_m") or {}).get(name)
+    if name == "jump_step_40cm":
+        sc = 1.0 if z_stand >= 0.20 else min(1.0, max(0.36, z_stand / 0.27))
+        dz_s = float(min_dz) * sc if min_dz is not None else None
+        dist_s = float(min_dist) * max(0.65, sc) if min_dist is not None else None
+        return dz_s, dist_s
+
     if z_stand >= 0.27 or (min_dz is None and min_dist is None):
         return (float(min_dz) if min_dz is not None else None, float(min_dist) if min_dist is not None else None)
 
